@@ -41,7 +41,7 @@ main{flex:1 0 auto;display:grid;padding-block:20px 30px}
 .col{display:flex;flex-direction:column;gap:28px}.two .col{justify-content:space-evenly}.two .col>h1{margin-bottom:-4px}.grow{flex:none!important;display:flex;flex-direction:column}
 .tiles{flex:1;display:grid;gap:12px;grid-auto-rows:minmax(44px,auto);grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.tiles button{padding:5px 8px;font-size:16px;line-height:1.15}
 .places{gap:4px}.place{display:grid!important;gap:6px;justify-content:stretch!important}.mid .place .row{justify-content:flex-start}.place .go{font-size:16px;padding:7px 18px}details summary{cursor:pointer;font-weight:600;padding:10px 0}a.plain{color:var(--ink);text-underline-offset:4px;padding:8px 0}
-.quick{display:grid;gap:2px;text-align:left;justify-items:start;background:var(--ink);color:var(--bg);border-color:var(--ink);padding:12px 16px}.quick b{font-size:18px}.quick:hover{background:var(--soft)}.tiles.pair{grid-template-columns:1fr 1fr}nav button{white-space:nowrap;padding-inline:9px;font-size:15px}nav{gap:0}.two.home>.stage{display:none}.credit{margin-top:18px}.credit a{color:inherit}h2{font-size:21px}
+.hd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.hd h1{margin:0}.quick{flex:none;font-size:13px;padding:6px 12px;min-height:0;border-radius:999px;margin-top:4px}.tiles.pair{grid-template-columns:1fr 1fr}nav button{white-space:nowrap;padding-inline:9px;font-size:15px}nav{gap:0}.two.home>.stage{display:none}.credit{margin-top:18px}.credit a{color:inherit}h2{font-size:21px}
 .tiles.three{grid-template-columns:repeat(3,auto)}.ways.tiles button{min-height:76px;padding:14px 16px;font-size:16px}.ways.tiles.flow button{min-height:66px;padding:10px 14px}.tiles.five{gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))}.tiles.five button{font-size:15px;padding-inline:3px}
 .tiles.flow{display:flex;flex-wrap:wrap}.tiles.flow button{flex:1 1 100px;min-height:44px;font-size:16px}.tiles.flow.ways button{flex-basis:150px}
 .stage{flex:1 1 auto;width:100%;display:grid;place-items:center}
@@ -578,8 +578,7 @@ const turn=()=>U.run.mode==='group'?`<p><b>${esc(who(cur(),U.run.i))}</b>, ${U.r
 
 const MAXN=20,groupN=()=>U.n||Math.min(MAXN,D.docs.group?.people?.length||4);
 function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
-  return `<div class="two home"><div class="col"><h1 tabindex="-1">${f?'What do you want to eat?':'Where do you want to eat?'}</h1>
-  ${q&&f?'<button class="quick" data-a="quick"><b>Decide for me</b><span>Uses your answers from last time</span></button>':''}
+  return `<div class="two home"><div class="col"><div class="hd"><h1 tabindex="-1">${f?'What do you want to eat?':'Where do you want to eat?'}</h1>${q?'<button class="quick" data-a="quick" title="Skips the wheel and picks a dish using your answers from last time">Decide for me</button>':''}</div>
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
   <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}<p class="small soft" style="margin-top:8px">${f?'Spin for a dish, then find where to get it.':'Pick a place near you, then spin for what to eat there.'}</p></fieldset>
   <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Individual</b><span>Spin the wheel for yourself.</span></button>
