@@ -1,0 +1,248 @@
+"""Builds data/places.json for Meal decider.
+
+Sources
+  Hawker centres          National Environment Agency, data.gov.sg d_4a086da0a5553be1d89383cd90d07ecd
+  HDB blocks              Housing & Development Board, data.gov.sg d_16b157c52ed637edd6ba1232e026258d (postal codes only)
+    Both under the Singapore Open Data Licence v1.0, https://data.gov.sg/open-data-licence
+  Restaurants, food courts, coffee shops and cafes
+                          OpenStreetMap contributors, via the Overpass API, under the Open Database Licence (ODbL)
+                          https://www.openstreetmap.org/copyright
+
+data/places.json contains OpenStreetMap data, so it is made available under the ODbL.
+
+Run:  python3 tools/build_data.py                       downloads everything, then builds
+      python3 tools/build_data.py HAWKER HDB OSM        builds from files already downloaded
+
+Nobody publishes menus, so each place is tagged from its OpenStreetMap cuisine and its name: a dish it mentions
+("Chicken rice") or a cuisine ("C:Japanese"). Hawker centres are kind "h", coffee shops and food courts "c",
+other places "f". Places with nothing to say about their food are left out.
+"""
+import datetime, html, json, math, re, sys, time, urllib.parse, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HAWKER, HDB = "d_4a086da0a5553be1d89383cd90d07ecd", "d_16b157c52ed637edd6ba1232e026258d"
+OVERPASS = "https://overpass-api.de/api/interpreter"
+OSM_QUERY = """[out:json][timeout:300];
+area["ISO3166-1"="SG"][admin_level=2]->.sg;
+nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"](area.sg);
+out center tags;"""
+
+# Words in a place's name that suggest a cuisine (comma-separated, so phrases can have spaces)
+CUISINE_WORDS = {
+    "Japanese": "japanese,japan,sushi,ramen,udon,soba,donburi,izakaya,yakitori,yakiniku,katsu,tonkatsu,tempura,teppanyaki,omakase,gyoza,bento,sashimi",
+    "Korean": "korean,korea,kimchi,bibimbap,tteokbokki,bulgogi,seoul,jjigae,kbbq",
+    "Thai": "thai,thailand,bangkok,tom yum,mookata,siam",
+    "Vietnamese": "vietnam,vietnamese,pho,banh mi,saigon,hanoi",
+    "Indian": "indian,india,prata,briyani,biryani,tandoor,tandoori,thosai,dosa,banana leaf,mamak,chapati,naan,punjabi",
+    "Malay": "malay,nasi,padang,penyet,sup tulang,warung,mee rebus,lontong,rendang",
+    "Chinese": "chinese,dim sum,zi char,tze char,cze char,steamboat,hotpot,hot pot,dumpling,xiao long bao,kut teh,porridge,congee,cantonese,teochew,hokkien,hainanese,hakka,szechuan,sichuan,mala,hunan,noodle,noodles,kway teow,roast meat",
+    "Western": "western,pizza,burger,burgers,grill,bistro,steak,steakhouse,pasta,italian,trattoria,brunch,diner",
+    "Peranakan": "peranakan,nonya,nyonya",
+    "Indonesian": "indonesia,indonesian,bakso,jakarta",
+    "Taiwanese": "taiwan,taiwanese,taipei",
+    "Hong Kong": "hong kong,cha chaan teng,hk cafe",
+    "Middle Eastern": "kebab,shawarma,turkish,lebanese,arabic,mandi,falafel,persian",
+    "Mexican": "mexican,taco,tacos,burrito,cantina",
+}
+# OpenStreetMap cuisine=* values, as cuisines or dishes of the app
+OSM_CUISINE = {
+    "japanese": "C:Japanese", "sushi": "Sushi", "ramen": "Ramen", "udon": "C:Japanese", "korean": "C:Korean", "thai": "C:Thai",
+    "vietnamese": "C:Vietnamese", "indian": "C:Indian", "north_indian": "C:Indian", "south_indian": "C:Indian", "malay": "C:Malay",
+    "malaysian": "C:Malay", "chinese": "C:Chinese", "cantonese": "C:Chinese", "dim_sum": "Dim sum", "noodle": "C:Chinese",
+    "hot_pot": "Hotpot", "hotpot": "Hotpot", "burger": "Burger and fries", "pizza": "Pizza", "italian": "C:Western",
+    "american": "C:Western", "western": "C:Western", "steak_house": "Steak", "french": "C:Western", "european": "C:Western",
+    "peranakan": "C:Peranakan", "nyonya": "C:Peranakan", "indonesian": "C:Indonesian", "taiwanese": "C:Taiwanese",
+    "hong_kong": "C:Hong Kong", "lebanese": "C:Middle Eastern", "turkish": "C:Middle Eastern", "kebab": "Kebab platter",
+    "middle_eastern": "C:Middle Eastern", "arab": "C:Middle Eastern", "mexican": "C:Mexican", "fish_and_chips": "Fish and chips",
+    "chicken_rice": "Chicken rice", "laksa": "Laksa", "satay": "Satay",
+}
+# Other words places use for a dish (comma-separated). Without an entry, the dish's own name is used
+DISH_ALIASES = {
+    "Roti prata": "prata", "Chicken biryani": "briyani,biryani", "Mutton biryani": "briyani,biryani", "Yong tau foo": "yong tau foo,ytf",
+    "Mala xiang guo": "mala", "Hotpot": "hotpot,hot pot,steamboat", "Korean barbecue": "korean bbq,kbbq", "Nasi padang": "padang",
+    "Ayam penyet": "penyet", "Wanton mee": "wanton,wonton", "Prawn noodles": "prawn mee,prawn noodle", "Kaya toast and eggs": "kaya toast",
+    "Claypot rice": "claypot", "Thosai": "thosai,dosa", "Chilli crab with mantou": "chilli crab", "Xiao long bao": "xiao long bao,xiaolongbao",
+    "Poke bowl": "poke", "Fish and chips": "fish and chips,fish & chips", "Kebab platter": "kebab", "Chicken shawarma wrap": "shawarma",
+    "Falafel wrap": "falafel", "Tacos": "taco,tacos", "Braised pork rice": "lu rou fan,braised pork rice", "Burger and fries": "burger,burgers",
+}
+COURT_WORDS = "coffee shop,coffeeshop,kopitiam,food court,foodcourt,eating house,canteen,koufu,food republic,food junction,kimly,foodfare,food village,food loft"
+HAWKER_WORDS = "hawker centre,hawker center,food centre,food center,market & food,market and food"
+
+
+def words(s):
+    return re.sub(r"[^a-z0-9& ]", " ", s.lower())
+
+
+def has(text, phrase):
+    return re.search(r"(?<![a-z])" + re.escape(phrase) + r"(?![a-z])", text) is not None
+
+
+def props(feature):
+    """GeoJSON from data.gov.sg keeps fields either directly or inside a Description HTML table."""
+    p = dict(feature.get("properties") or {})
+    desc = p.get("Description") or p.get("description")
+    if desc and "<th>" in desc:
+        for k, v in re.findall(r"<th>(.*?)</th>\s*<td>(.*?)</td>", desc, re.S):
+            p.setdefault(k.strip(), html.unescape(re.sub(r"<.*?>", "", v)).strip())
+    return p
+
+
+def pick(p, *names):
+    for n in names:
+        v = p.get(n)
+        if v not in (None, "", "na", "NA", "null"):
+            return str(v).strip()
+    return ""
+
+
+def centre(geometry):
+    """A point for any GeoJSON geometry: the point itself, or the average of a shape's outline."""
+    pts = []
+
+    def walk(x):
+        if isinstance(x, list) and x and isinstance(x[0], (int, float)):
+            pts.append(x)
+        elif isinstance(x, list):
+            for y in x:
+                walk(y)
+    walk((geometry or {}).get("coordinates"))
+    if not pts:
+        return None
+    return round(sum(p[1] for p in pts) / len(pts), 5), round(sum(p[0] for p in pts) / len(pts), 5)
+
+
+def title(s):
+    return " ".join(w[:1].upper() + w[1:].lower() for w in s.split()) if s.isupper() else s
+
+
+def dish_names():
+    """Dish names and cuisines, read from the app itself so the tags always match its dishes."""
+    src = (ROOT / "index.html").read_text(encoding="utf-8")
+    menu = src[src.index("const MENU={"):src.index("const WK=")]
+    out, cuisine = [], None
+    for line in menu.split("\n"):
+        m = re.match(r"\s*'?([A-Z][A-Za-z ]+)'?:`(.*)", line)
+        if m:
+            cuisine, line = m.group(1), m.group(2)
+        f = line.split("|")
+        if len(f) >= 5 and re.fullmatch(r"[bld]+", f[1]) and cuisine:
+            out.append((f[0].strip("`"), cuisine, f[2]))
+    return out
+
+
+def tagger():
+    dishes = dish_names()
+    phrases = [(ph, name) for name, _, ways in dishes if ("o" in ways or "d" in ways) and not name.lower().startswith("vegetarian")
+               for ph in DISH_ALIASES.get(name, name.lower()).split(",") if len(ph) >= 4]
+
+    def tag(name, osm_cuisine=""):
+        t = words(name)
+        tags = {d for ph, d in phrases if has(t, ph)}
+        for c in re.split(r"[;,]", osm_cuisine.lower()):
+            v = OSM_CUISINE.get(c.strip().replace(" ", "_"))
+            if v:
+                tags.add(v)
+        tags |= {"C:" + c for c, ws in CUISINE_WORDS.items() if any(has(t, w) for w in ws.split(","))}
+        return sorted(tags)
+    return tag
+
+
+def get_json(url, data=None, tries=4):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, data=data, headers={"User-Agent": "meal-decider/1.0 (github.com/hans2014-code/meal-decider)"})
+            with urllib.request.urlopen(req, timeout=400) as r:
+                return json.load(r)
+        except Exception as e:  # servers are sometimes busy: wait and try again
+            if i == tries - 1:
+                raise
+            print(f"Retrying {url[:60]}: {e}")
+            time.sleep(20 * (i + 1))
+
+
+def data_gov(dataset_id):
+    for _ in range(10):
+        j = get_json(f"https://api-open.data.gov.sg/v1/public/api/datasets/{dataset_id}/poll-download")
+        url = (j.get("data") or {}).get("url")
+        if url:
+            return get_json(url)
+        time.sleep(3)
+    raise SystemExit(f"data.gov.sg did not give a download link for {dataset_id}: {j}")
+
+
+def dist(a, b):
+    dy, dx = math.radians(b[0] - a[0]), math.radians(b[1] - a[1]) * math.cos(math.radians(a[0]))
+    return 6371e3 * math.hypot(dx, dy)
+
+
+def main():
+    files = [a for a in sys.argv[1:] if a != "--test"]
+    if len(files) == 3:
+        hawker, hdb, osm = (json.loads(Path(a).read_text(encoding="utf-8")) for a in files)
+    else:
+        hawker, hdb = data_gov(HAWKER), data_gov(HDB)
+        osm = get_json(OVERPASS, data=urllib.parse.urlencode({"data": OSM_QUERY}).encode())
+    tag, places, pcs = tagger(), [], {}
+
+    for f in hawker.get("features", []):
+        p, pt = props(f), centre(f.get("geometry"))
+        status = pick(p, "STATUS").lower()
+        if not pt or (status and not status.startswith("existing")):
+            continue  # leave out centres being built or rebuilt
+        pc = pick(p, "ADDRESSPOSTALCODE").zfill(6)
+        stalls = pick(p, "NUMBER_OF_COOKED_FOOD_STALLS")
+        addr = " ".join(x for x in [pick(p, "ADDRESSBLOCKHOUSENUMBER"), title(pick(p, "ADDRESSSTREETNAME"))] if x)
+        places.append([pick(p, "NAME"), "h", pt[0], pt[1], addr, pc, [], int(float(stalls)) if re.fullmatch(r"[\d.]+", stalls) else 0])
+        pcs[pc] = pt
+    hawkers = [(x[2], x[3]) for x in places]
+
+    for f in hdb.get("features", []):
+        pc, pt = pick(props(f), "POSTAL_COD", "POSTAL_CODE"), centre(f.get("geometry"))
+        if pt and re.fullmatch(r"\d{5,6}", pc):
+            pcs.setdefault(pc.zfill(6), pt)
+
+    seen, court = set(), COURT_WORDS.split(",")
+    for e in osm.get("elements", []):
+        t = e.get("tags") or {}
+        y, x = e.get("lat") or (e.get("center") or {}).get("lat"), e.get("lon") or (e.get("center") or {}).get("lon")
+        name = (t.get("name:en") or t.get("name") or "").strip()
+        if not (name and y and x):
+            continue
+        pt, pc = (round(y, 5), round(x, 5)), (t.get("addr:postcode") or "").strip()
+        if re.fullmatch(r"\d{6}", pc):
+            pcs.setdefault(pc, pt)
+        n = words(name)
+        if any(has(n, w) for w in HAWKER_WORDS.split(",")) and any(dist(pt, h) < 300 for h in hawkers):
+            continue  # already in the official hawker centre list
+        if t.get("amenity") == "food_court" or any(has(n, w) for w in court):
+            kind, tags = "c", []
+        else:
+            kind, tags = "f", tag(name, t.get("cuisine", ""))
+            if not tags:
+                continue
+        key = (n, round(y, 3), round(x, 3))
+        if key in seen:
+            continue
+        seen.add(key)
+        addr = " ".join(v for v in [t.get("addr:housenumber", ""), t.get("addr:street", "")] if v).strip()
+        if t.get("addr:unit"):
+            addr += f" #{t['addr:unit']}"
+        places.append([name, kind, pt[0], pt[1], addr, pc if re.fullmatch(r"\d{6}", pc) else "", tags, 0])
+
+    out = {
+        "updated": datetime.date.today().strftime("%d %b %Y"),
+        "licence": "Contains OpenStreetMap data (c) OpenStreetMap contributors, available under the Open Database Licence: https://opendatacommons.org/licenses/odbl/ . Also contains information from Hawker Centres and HDB Existing Building, data.gov.sg, under the Singapore Open Data Licence v1.0: https://data.gov.sg/open-data-licence",
+        "places": places,
+        "pcs": [[k, v[0], v[1]] for k, v in sorted(pcs.items()) if re.fullmatch(r"\d{6}", k)],
+    }
+    (ROOT / "data").mkdir(exist_ok=True)
+    (ROOT / "data" / "places.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    kinds = {k: sum(1 for x in places if x[1] == k) for k in "hcf"}
+    print(f"{len(places)} places: {kinds['h']} hawker centres, {kinds['c']} coffee shops and food courts, {kinds['f']} restaurants and other shops; {len(out['pcs'])} postal codes")
+    if "--test" not in sys.argv and (kinds["h"] < 50 or kinds["f"] < 500 or len(out["pcs"]) < 5000):
+        raise SystemExit("That is far fewer than expected, so places.json may be wrong. Check the downloads before using it.")
+
+
+if __name__ == "__main__":
+    main()

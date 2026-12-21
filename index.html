@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meal decider</title>
+<meta name="description" content="Can't decide what to eat? Spin for a dish that fits your diet and budget, then find hawker centres and food places near you, or pick a place first.">
+<meta name="theme-color" content="#ffcf33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcf33,#2a1230);--ink:light-dark(#2b1030,#ffeec2);--soft:light-dark(#5b3a4e,#d9bfd0);--card:light-dark(#fffaf0,#3d2045);--line:light-dark(#2b103038,#ffeec238);--red:light-dark(#c9281a,#ff6a55);--onred:light-dark(#fff,#2a1230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Gabarito,"Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.05;font-weight:800;text-wrap:balance}h1:focus{outline:0}h2{font-size:21px;line-height:1.2;font-weight:800}
+button,input,textarea,select{font:inherit;color:inherit}input,textarea{width:100%;padding:11px 13px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var(--ink);border-radius:12px;background:transparent;font-weight:600;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+@media(hover:hover){button:hover,.btn:hover{background:var(--line)}}
+:is(button,input,textarea,a):focus-visible{outline:3px solid var(--red);outline-offset:3px}
+button.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover{filter:brightness(1.08)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* One phone-width column on every screen. Wide screens show the same layout enlarged by --z (set in script); --h is the window height at that scale */
+header,main{max-width:430px;margin-inline:auto;padding-inline:20px;zoom:var(--z,1)}
+header{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;padding-block:12px}
+nav{display:flex;gap:2px}nav button{border-color:transparent;padding-inline:13px}
+#saved{align-self:center;font-size:14px;color:var(--soft)}
+html{height:100%}body{min-height:100%;display:flex;flex-direction:column}header,main{width:100%}
+main{flex:1 0 auto;display:grid;padding-block:20px 30px}
+/* .col stretches top to bottom; .grow takes the spare height; .tiles share it out between buttons */
+.col{display:flex;flex-direction:column;gap:28px}.two .col{justify-content:space-evenly}.two .col>h1{margin-bottom:-4px}.grow{flex:none!important;display:flex;flex-direction:column}
+.tiles{flex:1;display:grid;gap:12px;grid-auto-rows:minmax(44px,auto);grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.tiles button{padding:5px 8px;font-size:16px;line-height:1.15}
+.places{gap:4px}.place{display:grid!important;gap:6px;justify-content:stretch!important}.mid .place .row{justify-content:flex-start}.place .go{font-size:16px;padding:7px 18px}details summary{cursor:pointer;font-weight:600;padding:10px 0}a.plain{color:var(--ink);text-underline-offset:4px;padding:8px 0}
+.quick{display:grid;gap:2px;text-align:left;justify-items:start;background:var(--ink);color:var(--bg);border-color:var(--ink);padding:12px 16px}.quick b{font-size:18px}.quick:hover{background:var(--soft)}.tiles.pair{grid-template-columns:1fr 1fr}nav button{white-space:nowrap;padding-inline:9px;font-size:15px}nav{gap:0}.two.home>.stage{display:none}.credit{margin-top:18px}.credit a{color:inherit}h2{font-size:21px}
+.tiles.three{grid-template-columns:repeat(3,auto)}.ways.tiles button{min-height:76px;padding:14px 16px;font-size:16px}.ways.tiles.flow button{min-height:66px;padding:10px 14px}.tiles.five{gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))}.tiles.five button{font-size:15px;padding-inline:3px}
+.tiles.flow{display:flex;flex-wrap:wrap}.tiles.flow button{flex:1 1 100px;min-height:44px;font-size:16px}.tiles.flow.ways button{flex-basis:150px}
+.stage{flex:1 1 auto;width:100%;display:grid;place-items:center}
+.dock{display:grid;gap:12px}.dock .row{justify-content:center}#fits{display:none;font-weight:600;text-align:center}
+.two{display:flex;flex-direction:column;gap:28px}
+.stack{display:grid;gap:28px}fieldset{border:0;margin:0;padding:0}legend{font-weight:800;font-size:18px;padding:0 0 12px}
+.table{position:relative;width:min(100%,430px);margin:auto}.table .plate{margin-inline:13%;padding:14%}
+.table svg.cut{position:absolute;top:8%;height:84%;width:9%}.cut.l{left:0}.cut.r{right:0}
+.plate{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fffdf7 0 56%,#eee3d0 57%,#fffdf7 61%);box-shadow:inset 0 0 0 7px #fff,inset 0 0 0 11px #c9281a,0 12px 0 #2b103033;display:grid;place-content:center;text-align:center;padding:19%;color:#2b1030}
+.plate b{font-size:54px;line-height:1;font-weight:800}.plate.dish b{font-size:23px;line-height:1.08;overflow-wrap:anywhere}.plate span{font-size:16px;line-height:1.25;margin-top:5px}
+.step{display:inline-flex;align-items:center;gap:12px;font-weight:800;font-size:20px}.step button{width:44px;padding:0;font-size:22px}.step input{width:64px;min-height:44px;padding:6px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}.step input::-webkit-inner-spin-button{display:none}
+.note{padding:12px 15px;border-radius:12px;background:var(--card)}
+.ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.ways button{display:block;text-align:left;background:var(--card);padding:16px}.ways button:hover{border-color:var(--red)}.ways b{display:block;font-size:18px;font-weight:800}.ways span{font-weight:400}
+.mid{max-width:820px;width:100%;margin-inline:auto;display:flex;flex-direction:column;gap:24px;text-align:center;align-items:center}
+.mid .table{width:min(100%,max(300px,(var(--h,100vh) - 440px)*1.32),720px)}.mid.short .table{width:min(100%,360px)}.mid .plate.dish b{font-size:25px}.mid .row{justify-content:center}
+.opts{display:grid;gap:11px;width:100%}.opts button{font-size:20px;min-height:62px;background:var(--card)}
+.opts button:hover{border-color:var(--red)}
+.wheel{position:relative;width:min(100%,max(290px,var(--h,100vh) - 390px),640px)}.wheel svg{display:block;width:100%;transition:transform 3.4s cubic-bezier(.12,.7,.1,1)}.wheel::before{content:"";position:absolute;z-index:1;left:50%;top:-5px;transform:translateX(-50%);border:15px solid transparent;border-top:28px solid var(--ink)}
+.list{list-style:none;margin:0;padding:0;display:grid}.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:2px solid var(--line)}.list h3{font-size:18px;overflow-wrap:anywhere}.list .row{flex:none;gap:4px}.list .row.wrap{flex:0 1 auto;justify-content:flex-end}
+.form{display:grid;gap:28px;background:var(--card);padding:22px;border-radius:16px}.form label{font-weight:800;display:grid;gap:6px}.form input,.form textarea{font-weight:400;background:var(--bg);background:color-mix(in srgb,var(--bg) 22%,var(--card))}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
+pre{white-space:pre-wrap;font:inherit;margin:0;overflow-wrap:anywhere;text-align:left}
+#toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 32px);z-index:5}#toast{pointer-events:none}#toast button{pointer-events:auto;color:inherit;border-color:transparent;text-decoration:underline}
+.meals{flex:1;align-content:space-evenly;display:grid;gap:26px 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));list-style:none;margin:0;padding:0;width:100%}.meals li{display:grid;gap:8px;justify-items:center;align-content:start;text-align:center}.meals .plate{width:min(100%,220px);padding:30px}.meals .plate b{font-size:20px!important}.meals h2{overflow-wrap:anywhere}
+label.big{display:grid;gap:11px;font-weight:800;font-size:19px}label.big input,label.big textarea{font-size:17px;font-weight:400}label.big span{font-size:15px;font-weight:400;color:var(--soft)}
+.tag{background:var(--ink);color:var(--bg)}.tag:hover{background:var(--soft)}.col>label.grow textarea{height:100px;resize:none}label.big.grow{display:flex}
+.two>.col:first-child{flex:1 0 auto}.two .table{width:min(56%,215px)}.two.home>.stage{order:-1;flex:none}nav button{padding-inline:9px}#saved{width:100%}
+.two.ask>.stage{display:none}.two.ask>.dock{position:sticky;bottom:0;background:var(--bg);padding:12px 20px 16px;margin:0 -20px -30px;border-top:2px solid var(--line);grid-template-columns:auto 1fr auto}.dock .row{display:contents}.dock #fits{grid-column:1/-1;grid-row:1}.dock .go{grid-column:2;grid-row:2;padding-inline:8px}.dock .plain{grid-row:2;padding-inline:6px}#fits{display:block}.meals .plate{width:180px;padding:24px}.meals .plate b{font-size:19px!important}
+.table .plate.dish{padding:7%}.spinbar{display:grid;gap:18px;width:min(100%,460px)}.spinbar .row{justify-content:center}.spinbar .acts{display:grid;grid-template-columns:1fr auto;gap:12px}.spinbar .acts button{min-height:48px}.spinbar .go{font-size:18px}.spinbar .go+button{background:var(--card);white-space:nowrap;padding-inline:20px}
+.two .plate.dish b{font-size:22px}
+.short .two.home>.stage{display:none}
+</style>
+<header><nav aria-label="Sections"><button data-a="tab" data-v="decide">Decide</button><button data-a="tab" data-v="dishes">My dishes</button><button data-a="tab" data-v="past">Past meals</button><button data-a="tab" data-v="about">About</button></nav><span id="saved" role="status"></span></header>
+<main id="app"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- Choices used across the app ---------- */
+const MEALS={b:'Breakfast',l:'Lunch',d:'Dinner'};
+const GET={tabao:['Tabao','Go there and take it away.','out'],order:['Order in','Get it delivered to you.','deliver']};
+const WAYS={cook:'Cook it',outside:'Outside food'};
+// Dishes store out, deliver and cook; people choose between cooking and outside food
+const can=(d,w)=>w==='cook'?d.ways.includes('cook'):d.ways.some(x=>x!=='cook');
+// Built-in dishes that can be bought or cooked list the bought price; cooking costs roughly half
+const cost=(d,w)=>w==='cook'&&!d.own&&can(d,'outside')?Math.ceil(d.price/2):d.price;
+const wayOf=b=>b.way||(b.ways?.length===1&&b.ways[0]==='cook'?'cook':'outside');
+const BUDGETS=[[5,'$5'],[10,'$10'],[20,'$20'],[40,'$40'],[0,'Any price']];
+const CONTAINS={pk:'Pork',bf:'Beef',ck:'Chicken',mt:'Mutton or lamb',du:'Duck',fi:'Fish',sh:'Shellfish',eg:'Egg',da:'Dairy',gl:'Gluten',nu:'Nuts',so:'Soy',se:'Sesame',mu:'Mushroom',co:'Coconut',to:'Tomato',al:'Alcohol',sp:'Chilli',ga:'Garlic or onion'};
+
+/* ---------- Built-in dishes ----------
+   name | meals | ways (o out, d delivery, c cook) | rough price | what it usually contains | recipe
+   "Contains" errs on the side of listing too much. * means it varies, so it is hidden from anyone with a restriction. */
+const MENU={
+Chinese:`Chicken rice|ld|od|5|ck so gl se ga
+Bak chor mee|bld|od|5|pk gl eg so mu fi sh sp ga
+Wanton mee|bld|od|5|pk gl eg so sh se sp ga
+Fishball noodles|bld|od|5|fi gl eg so pk sp ga
+Char kway teow|ld|od|6|pk sh eg so gl fi sp ga
+Ban mian|ld|od|6|pk gl eg fi mu so sp ga
+Fish soup|ld|od|7|fi so gl da al ga
+Duck rice|ld|od|6|du so gl se ga
+Claypot rice|d|od|9|ck pk mu so gl al fi ga
+Cai png|ld|o|5|*
+Yong tau foo|ld|o|7|*
+Mala xiang guo|ld|od|14|*
+Hotpot|d|o|30|*
+Dim sum|bl|od|18|*
+Kaya toast and eggs|b|od|5|eg da gl co so
+Carrot cake|bld|od|5|eg so gl fi sh pk sp ga
+Chwee kueh|b|o|3|so gl sh sp ga
+Fried bee hoon|bl|od|4|eg so gl fi sh sp ga
+Vegetarian bee hoon|bl|od|4|so gl mu se sp
+Fish porridge|bld|od|5|fi so gl se al ga
+Congee with egg|b|c|2|eg so gl ga|Rice, water, egg, soy sauce, spring onion.\nSimmer 1 part rice in 8 parts water until thick. Stir in the egg until set, then season.
+Egg fried rice|bld|c|3|eg so gl ga|Cooked cold rice, 2 eggs, garlic, spring onion, soy sauce.\nFry the garlic, scramble the eggs, add the rice on high heat, then season.
+Tomato egg and rice|ld|c|3|eg to ga|3 eggs, 3 tomatoes, spring onion, salt, sugar, rice.\nScramble the eggs until just set and take them out. Cook the tomatoes until soft, season, then fold the eggs back in.
+Tofu and mushrooms|ld|c|4|so mu gl|Firm tofu, mushrooms, ginger, soy sauce, rice.\nPan-fry the tofu until golden. Cook the mushrooms with the ginger, add soy sauce and the tofu, and serve over rice.
+Vegetarian char siew rice|ld|od|6|so gl se eg
+Vegetarian cai png|ld|o|5|so gl mu eg se nu sp
+Vegetarian fried kway teow|ld|od|6|so gl eg sp
+Vegetarian wanton noodles|bld|od|5|so gl eg mu se
+Vegetarian dumplings|bld|od|7|so gl mu se
+Vegetarian claypot rice|d|od|8|so gl mu
+Vegetarian thunder tea rice|ld|od|7|so gl nu se ga
+Vegetable bao|b|o|2|gl so mu se
+Red bean bao|b|o|2|gl so da
+You tiao and soy milk|b|od|4|gl so
+Beancurd and you tiao|b|o|3|so gl
+Peanut pancake|b|o|3|gl nu eg da
+Luo han zhai, rice|ld|odc|7|so gl mu se|Cabbage, shiitake, black fungus, carrot, tofu puffs, glass noodles, ginger, soy sauce, sesame oil, rice.\nSoak the mushrooms, fungus and noodles. Fry the ginger, add the vegetables and some mushroom water, and simmer until soft. Stir in the noodles and tofu puffs, then season.
+Mushroom congee|bld|c|3|so gl mu|Rice, water, shiitake, ginger, soy sauce, white pepper.\nSimmer 1 part rice in 8 parts water with the ginger and sliced mushrooms until thick, then season.
+Steamed egg and rice|bld|c|2|eg so gl|2 eggs, warm water, soy sauce, rice.\nBeat the eggs with 1.5 times as much water and strain. Steam gently, covered, for about 10 minutes until fully set, then add soy sauce.
+Tofu and broccoli|ld|c|4|so gl|Firm tofu, broccoli, ginger, soy sauce, cornflour, rice.\nPan-fry the tofu. Fry the ginger and broccoli with a splash of water, add the tofu and soy sauce, and thicken with cornflour.
+Mushroom noodles|bld|c|4|so gl mu se|Egg-free wheat noodles, shiitake, bok choy, ginger, soy sauce, sesame oil.\nFry the ginger and mushrooms, add soy sauce and a little water, and simmer. Toss with the boiled noodles and greens.
+Mushroom fried rice|bld|c|3|so gl mu|Cold cooked rice, mushrooms, carrot, cabbage, ginger, soy sauce, white pepper.\nFry the ginger and vegetables on high heat, add the rice, then season.
+Hokkien mee|ld|od|6|sh pk eg so gl fi sp ga
+Beef hor fun|ld|od|7|bf so gl eg ga
+Seafood hor fun|ld|od|7|sh fi so gl eg ga
+Kway chap|bld|o|6|pk eg so gl ga
+Bak kut teh|bld|od|9|pk so gl ga
+Hainanese curry rice|ld|od|6|pk ck sh eg so gl co sp ga
+Teochew porridge|ld|o|8|*
+Prawn noodles|bld|od|6|sh pk so gl fi sp ga
+Lor mee|bld|od|5|pk fi eg so gl sp ga
+Fried oyster omelette|d|od|8|sh eg so gl sp ga
+Roast meat rice|ld|od|6|pk so gl se ga
+Sweet and sour pork rice|ld|od|7|pk eg gl so to ga
+Salted egg chicken rice|ld|od|8|ck eg da gl so sp ga
+Cereal prawns|d|od|20|sh da eg gl ga
+Chilli crab with mantou|d|od|60|sh eg gl to so sp ga
+Black pepper crab|d|od|60|sh da gl so sp ga
+Pig's organ soup|bld|od|6|pk so gl ga
+Herbal chicken soup|ld|od|8|ck so gl al
+Xiao long bao|ld|od|10|pk gl so al ga
+Beef noodle soup|ld|od|8|bf so gl sp ga
+Zha jiang mian|ld|od|8|pk so gl sp ga
+Dan dan noodles|ld|od|8|pk so gl nu se sp ga
+Mapo tofu rice|ld|odc|8|pk so gl sp ga|Silken tofu, minced pork, doubanjiang, garlic, ginger, Sichuan pepper, spring onion, cornflour, rice.\nFry the pork with the garlic, ginger and doubanjiang. Add water and the cubed tofu, simmer for 5 minutes, then thicken with cornflour.
+Frog porridge|d|od|15|so gl al sp ga
+Hainanese pork chop rice|ld|od|8|pk eg gl to so ga
+Yang chow fried rice|ld|od|6|sh pk eg so gl ga
+Mee hoon kueh|ld|od|6|pk fi eg gl so mu sp ga
+Soon kueh|b|o|3|gl so sh ga
+Png kueh|b|o|3|gl so pk sh mu ga
+Chee cheong fun|b|od|4|so gl se sh pk
+Century egg porridge|b|od|5|pk eg so gl ga
+Char siew bao|b|o|2|pk gl so se ga
+Lo mai gai|b|od|4|ck pk mu so gl al
+Rice dumpling|bl|o|5|pk mu eg so gl
+Vegetarian bee hoon with mock meat|bl|od|5|so gl mu se
+Vegetarian yong tau foo|ld|o|6|so gl mu sp
+Vegetarian beehoon soup|bld|od|5|so gl mu
+Vegetarian mixed vegetable rice|ld|o|5|so gl mu se
+Steamed fish and rice|ld|c|8|fi so gl ga|Fish fillet, ginger, spring onion, soy sauce, oil, rice.\nSteam the fish on ginger slices for 8 to 10 minutes. Pour away the liquid, top with spring onion, drizzle with hot oil and soy sauce.
+Sesame oil chicken|ld|c|6|ck se so gl al|Chicken thigh, ginger, sesame oil, soy sauce, Shaoxing wine, rice.\nFry plenty of sliced ginger in sesame oil until crisp, add the chicken and brown it, then add the soy sauce and wine and simmer until cooked through.
+Lotus root pork rib soup|ld|c|7|pk nu|Pork ribs, lotus root, peanuts, red dates, salt, rice.\nBlanch the ribs, then simmer everything for 2 hours and season with salt.
+Kai lan in oyster sauce|ld|c|3|sh so gl ga|Kai lan, garlic, oyster sauce, oil, rice.\nBlanch the kai lan. Fry the garlic, add oyster sauce and a splash of water, and pour over the greens.
+Instant noodles with egg|bld|c|2|gl so eg ga|Instant noodles, 1 egg, greens.\nCook the noodles, crack the egg in for the last minute, and add the greens and seasoning.
+Black bean tofu|ld|c|4|so gl|Firm tofu, fermented black beans, ginger, soy sauce, sugar, cornflour, rice.\nPan-fry the tofu. Fry the ginger and rinsed black beans, add the sauce and a little water, then toss the tofu through and thicken.
+Vegetarian lor mee|ld|od|5|so gl mu eg
+Vegetarian hor fun|ld|od|6|so gl mu eg
+Vegetarian fishball noodles|bld|od|5|so gl mu
+Vegetarian bak kut teh|ld|od|7|so gl mu
+Vegetarian ban mian|ld|od|6|so gl mu eg
+Vegetarian chicken rice|ld|od|5|so gl se
+Vegetarian mee rebus|bld|od|5|so gl nu sp
+Vegetarian bento|ld|od|8|so gl mu se`,
+Malay:`Nasi lemak|bld|od|6|co fi eg nu ck sh sp ga
+Mee rebus|bld|od|5|gl eg sh so nu bf mt sp ga
+Mee soto|bld|od|5|ck gl eg so sp ga
+Lontong|bl|od|5|co eg sh so nu sp ga
+Mee siam|bl|od|5|sh eg so nu gl fi sp ga
+Nasi padang|ld|od|9|bf ck mt fi sh eg co nu so gl da to sp ga
+Nasi goreng|ld|od|7|eg sh so gl ck fi sp ga
+Ayam penyet|ld|od|8|ck sh so gl eg fi to sp ga
+Satay|d|od|12|ck bf mt nu so gl co sp ga
+Roti john|bl|od|6|eg bf mt ck gl da to sp ga
+Sambal tempeh rice|ld|c|4|so gl sp ga|Tempeh, chillies, shallots, garlic, soy sauce, sugar, rice.\nFry the tempeh until crisp. Fry the blended chillies, shallots and garlic until fragrant, season, then toss with the tempeh.
+Vegetarian nasi lemak|bld|od|6|co nu so gl eg sp ga
+Vegetarian mee goreng|bld|od|6|so gl eg to sp ga
+Mee bandung|ld|od|6|sh bf eg gl so to sp ga
+Beef rendang rice|ld|od|9|bf co sp ga
+Ayam goreng berempah rice|ld|od|7|ck co gl sp ga
+Sup tulang|d|od|10|bf mt to sp ga
+Sup kambing|ld|od|8|mt sp ga
+Ikan bakar|d|od|15|fi so sp ga
+Mee kuah|ld|od|5|bf sh eg gl so sp ga
+Nasi ambeng|ld|od|12|ck bf fi sh eg co so sp ga
+Soto ayam|ld|od|6|ck eg so ga sp
+Sambal egg and rice|ld|c|3|eg sh sp ga|4 hard-boiled eggs, chillies, shallots, belacan, tamarind, sugar, rice.\nBlend and fry the chillies, shallots and belacan until dark. Add the tamarind and sugar, then coat the halved eggs.
+Sayur lodeh and rice|ld|c|5|co sh sp ga|Cabbage, long beans, carrot, tofu puffs, coconut milk, dried shrimp, chillies, shallots, turmeric, rice.\nFry the spice paste and dried shrimp, add the coconut milk and some water, then simmer the vegetables until soft.
+Ayam masak merah|ld|c|7|ck to sp ga|Chicken, tomato puree, chillies, onion, garlic, ginger, lemongrass, sugar, rice.\nFry the spice paste, add the chicken and brown it, then simmer with the tomato puree until thick.`,
+Indian:`Roti prata|bld|od|5|gl eg da mt fi so sp ga
+Thosai|bld|od|5|gl co da sp ga
+Idli|b|od|5|gl co da sp ga
+Chicken biryani|ld|od|10|ck da nu eg gl to sp ga
+Butter chicken, naan|ld|od|16|ck da nu gl to eg sp ga
+Murtabak|ld|od|9|mt ck gl eg da sp ga
+Fish head curry|d|od|25|fi sh co to gl sp ga
+Palak paneer, rice|ld|od|14|da nu to sp ga
+Banana leaf meal|ld|o|12|ck mt fi sh eg da gl nu co to sp ga
+Upma|b|c|3|gl nu sp ga|Semolina, onion, curry leaves, mustard seeds, green chilli, cashews, oil.\nToast the semolina and set it aside. Fry the rest, add 2 parts hot water, then stir in the semolina until thick.
+Dal and rice|ld|c|4|to sp ga|Red lentils, onion, tomato, garlic, cumin, turmeric, chilli, oil, rice.\nSimmer the lentils with turmeric until soft. Fry the rest until fragrant and stir it in.
+Masala thosai|bld|od|6|gl co da to sp ga
+Puri and potato|b|od|5|gl da sp ga
+Appam|b|od|4|co da
+Vegetable biryani|ld|od|10|da nu to sp ga
+Paneer masala, naan|ld|od|15|da gl nu eg to sp ga
+Chana masala, bhatura|ld|od|10|gl da to sp ga
+Aloo gobi, rice|ld|od|11|da to sp ga
+Chickpea curry, rice|ld|c|4|co to sp ga|Tinned chickpeas, onion, garlic, tomato, coconut milk, curry powder, rice.\nSoften the onion and garlic, add the curry powder and tomato, then simmer with the chickpeas and coconut milk for 15 minutes.
+Mee goreng mamak|bld|od|5|eg so gl sh to sp ga
+Maggi goreng|bld|od|5|eg gl so ck to sp ga
+Mutton biryani|ld|od|10|mt da nu eg to sp ga
+Chapati with curry|ld|od|6|gl da to sp ga
+Lentil vadai|bl|o|2|sp ga
+Tandoori chicken, naan|ld|od|15|ck da gl sp ga
+Fish curry rice|ld|od|9|fi co to sp ga
+Mutton curry rice|ld|od|10|mt da to sp ga
+Dal makhani, rice|ld|od|11|da to sp ga
+Rava thosai|b|od|5|gl da sp ga
+Uttapam|b|od|5|da to sp ga
+Pongal|b|od|5|da nu
+Chicken 65 rice|ld|od|9|ck gl sp ga
+Vegetarian thali|ld|od|10|da gl co to sp ga
+Aloo paratha|b|od|5|gl da sp ga
+Indian rojak|ld|o|8|fi sh eg gl sp ga
+Egg curry and rice|ld|c|4|eg to sp ga|4 hard-boiled eggs, onion, tomato, garlic, ginger, curry powder, rice.\nSoften the onion, garlic and ginger, add the curry powder and tomato, simmer with a little water, then add the eggs.
+Vegetable pulao|ld|c|4|ga|Basmati rice, mixed vegetables, onion, cumin seeds, bay leaf, oil.\nFry the onion and spices, add the rice and vegetables, then cook with 1.5 times as much water until fluffy.
+Chicken curry and rice|ld|c|6|ck co to sp ga|Chicken, potatoes, onion, garlic, ginger, curry powder, coconut milk, rice.\nFry the onion, garlic, ginger and curry powder, brown the chicken, then simmer with the potatoes and coconut milk until tender.`,
+Peranakan:`Laksa|bld|od|6|sh fi co eg nu gl so sp ga
+Popiah|bld|od|4|eg sh pk nu so gl sp ga
+Nonya kueh|b|od|4|co eg da gl nu
+Babi pongteh, rice|ld|od|15|pk so gl mu ga
+Ayam buah keluak|ld|od|18|ck pk sh nu so gl sp ga
+Nonya chicken curry|ld|od|12|ck co sh nu sp ga
+Vegetarian laksa|bld|od|6|co nu so gl eg sp ga
+Vegetarian popiah|bld|od|4|so gl nu eg sp ga
+Chap chye, rice|ld|c|5|so gl mu|Cabbage, shiitake, black fungus, tofu skin, glass noodles, carrot, fermented soybean paste, ginger, rice.\nFry the ginger and bean paste, add the vegetables and mushroom water, and simmer until soft. Add the noodles and tofu skin near the end.
+Otah|bld|od|5|fi co eg sp ga
+Ayam pongteh|ld|od|12|ck so gl ga
+Ngoh hiang|ld|od|8|pk sh so gl ga
+Kueh pie tee|l|od|10|sh pk gl eg so ga
+Assam fish|ld|od|15|fi sh to sp ga
+Bakwan kepiting|ld|od|10|pk sh so ga
+Kueh salat|b|o|3|co eg
+Mee siam goreng|ld|od|6|sh eg so gl sp ga`,
+Japanese:`Sushi|ld|od|18|fi sh eg so gl se al sp ga
+Ramen|ld|od|16|pk ck gl eg so se mu fi al ga
+Katsu curry|ld|od|14|ck pk bf gl eg so da al sp ga
+Gyudon|ld|od|10|bf so gl eg fi al ga
+Udon soup|bld|od|10|gl fi so al ga
+Unagi don|ld|od|20|fi so gl eg al ga
+Onigiri|bl|od|4|fi so gl se eg ga
+Egg sandwich|bl|od|6|eg gl da so ga
+Oyakodon|ld|c|5|ck eg so gl fi al ga|Chicken thigh, onion, 2 eggs, dashi, soy sauce, mirin, rice.\nSimmer the chicken and onion in the sauce until cooked through. Pour in the beaten eggs, cover until just set, and serve on rice.
+Miso soup, rice, egg|b|c|4|so fi eg gl ga|Dashi, miso paste, tofu, spring onion, egg, rice.\nWarm the dashi and tofu, take it off the heat and stir in the miso. Serve with rice and a fried egg.
+Avocado cucumber rolls|ld|od|8|so gl se
+Cold tofu rice bowl|bld|c|4|so gl se|Silken tofu, cucumber, seaweed, soy sauce, sesame oil, sesame seeds, rice.\nTop warm rice with the tofu, cucumber and seaweed, then season.
+Shiitake udon|ld|c|5|so gl mu|Udon, dried shiitake, kelp, soy sauce, spinach, ginger.\nSoak the shiitake and kelp for 30 minutes, then simmer for a fish-free stock. Season, and add the udon and spinach.
+Tonkatsu|ld|od|15|pk gl eg so ga
+Chicken teriyaki don|ld|odc|11|ck so gl al se ga|Chicken thigh, soy sauce, mirin, sugar, sesame seeds, rice.\nPan-fry the chicken skin side down until crisp, then reduce the soy sauce, mirin and sugar in the pan until glossy.
+Tempura don|ld|od|14|sh fi gl eg so al
+Salmon don|ld|od|16|fi so gl se
+Chirashi don|ld|od|20|fi sh eg so gl se
+Curry udon|ld|od|12|bf pk gl so da al ga
+Cold soba|ld|od|10|gl so fi se al ga
+Okonomiyaki|d|od|15|pk sh eg gl so fi ga
+Takoyaki|ld|od|7|sh eg gl so fi ga
+Hamburg steak|d|od|16|bf pk eg gl da so ga
+Japanese bento|l|od|12|*
+Tamagoyaki and rice|b|c|3|eg so gl al|3 eggs, soy sauce, mirin, sugar, rice.\nBeat the eggs with the seasoning. Cook in thin layers, rolling each one up, then slice.`,
+Korean:`Bibimbap|ld|od|12|bf eg so gl se mu sp ga
+Kimchi stew|ld|od|12|pk so gl fi sh sp ga
+Korean fried chicken|ld|od|18|ck gl eg so se nu da sp ga
+Army stew|d|od|18|pk bf gl so da fi sh mu eg sp ga
+Tteokbokki|ld|od|10|so gl fi sh eg se sp ga
+Korean barbecue|d|o|35|pk bf so gl se mu al sp ga
+Kimbap|bl|od|8|eg so se gl fi sh bf pk ga
+Korean egg toast|b|od|6|eg gl da pk so to ga
+Kimchi fried rice|bld|c|4|eg so gl fi sh se sp ga|Cold rice, chopped kimchi, egg, soy sauce, sesame oil.\nFry the kimchi until it darkens, add the rice and season. Top with a fried egg.
+Vegetable bibimbap|ld|od|11|eg so gl se mu sp ga
+Vegetable japchae|ld|c|5|so gl se mu|Sweet potato noodles, spinach, carrot, mushrooms, soy sauce, sugar, sesame oil.\nBoil the noodles and fry the vegetables separately, then toss everything with the sauce.
+Jajangmyeon|ld|od|12|pk so gl ga
+Jjamppong|ld|od|14|sh pk so gl sp ga
+Bulgogi rice|ld|odc|14|bf so gl se ga|Thinly sliced beef, soy sauce, sugar, garlic, sesame oil, pear, onion, rice.\nMarinate the beef for 30 minutes, then fry quickly on high heat with the onion.
+Samgyetang|ld|od|22|ck nu ga
+Sundubu jjigae|ld|od|13|so sh pk eg sp ga
+Dakgalbi|d|od|18|ck so gl se sp ga
+Ramyeon|bld|od|8|gl so eg bf sp ga
+Doenjang jjigae|ld|od|12|so sh pk mu sp ga
+Korean steamed egg|bld|c|2|eg sh ga|3 eggs, water, salted shrimp or salt, spring onion.\nBeat the eggs with an equal amount of water and the seasoning. Cook covered on low heat in a small pot until puffed and set.`,
+Thai:`Basil chicken rice|ld|od|8|ck so gl eg sh fi sp ga
+Pad thai|ld|od|9|sh eg nu fi so gl sp ga
+Tom yum soup|ld|od|10|sh fi mu to da sp ga
+Green curry, rice|ld|od|10|ck co fi sh sp ga
+Pineapple fried rice|ld|od|10|sh ck pk eg nu so gl fi ga
+Boat noodles|ld|od|7|bf pk so gl fi sp ga
+Thai rice porridge|b|od|6|pk eg so gl fi ga
+Thai omelette rice|bl|oc|4|eg fi so gl sh ga|2 eggs, fish sauce, oil, rice.\nBeat the eggs with the fish sauce until frothy. Fry in hot oil until puffed and golden, then serve on rice.
+Vegetarian pad thai|ld|od|9|so gl nu eg sp ga
+Tofu basil rice|ld|c|4|so gl sp ga|Firm tofu, garlic, chillies, basil, soy sauce, sugar, rice.\nCrumble and fry the tofu until golden. Add the garlic, chillies and sauce, then stir in the basil.
+Mookata|d|o|25|pk bf ck sh fi eg so gl sp ga
+Massaman curry, rice|ld|od|13|bf ck co nu sp ga
+Red curry duck, rice|ld|od|14|du co fi to sp ga
+Pad see ew|ld|od|9|ck sh eg so gl ga
+Khao man gai|ld|od|8|ck so gl sp ga
+Som tam, sticky rice|ld|od|8|fi sh nu to sp ga
+Larb, sticky rice|ld|od|10|pk fi sp ga
+Moo ping, sticky rice|bl|od|8|pk fi so gl co ga
+Tom kha gai|ld|od|11|ck co fi mu sp ga
+Vegetarian green curry, rice|ld|od|10|co so sp ga
+Thai green curry|ld|c|7|ck co fi sp ga|Chicken, green curry paste, coconut milk, eggplant, basil, fish sauce, sugar, rice.\nFry the paste in a little coconut milk until fragrant, add the chicken and the rest of the milk, simmer with the eggplant, then season and add the basil.`,
+Vietnamese:`Pho|bld|od|11|bf fi so gl sp ga
+Banh mi|bld|od|8|pk gl eg so da fi sp ga
+Pork vermicelli bowl|ld|od|10|pk fi nu so gl sp ga
+Fresh spring rolls|ld|od|8|sh pk nu fi so gl sp ga
+Lemongrass tofu rice|ld|c|5|so gl sp ga|Firm tofu, lemongrass, garlic, chilli, soy sauce, sugar, rice.\nMarinate the tofu in the rest for 15 minutes, then pan-fry until browned and serve over rice.
+Tofu banh mi|bld|od|7|gl so eg da sp ga
+Tofu rice paper rolls|ld|c|5|so gl nu|Rice paper, firm tofu, carrot, cucumber, lettuce, mint, peanut butter, soy sauce, lime.\nFry the tofu and cut everything into strips. Roll in softened rice paper, and dip in peanut butter thinned with soy sauce and lime.
+Bun bo hue|ld|od|12|bf pk sh fi sp ga
+Com tam|ld|od|11|pk eg fi so ga
+Bun cha|ld|od|12|pk fi nu sp ga
+Bo kho with bread|ld|od|12|bf gl to ga
+Chicken pho|bld|od|10|ck fi ga
+Banh xeo|ld|od|10|pk sh fi co ga
+Vegetarian pho|bld|od|10|so gl mu ga`,
+Western:`Pancakes|b|oc|10|eg da gl|Flour, milk, 1 egg, baking powder, sugar, butter.\nWhisk until just combined. Fry spoonfuls in butter, and flip when bubbles form.
+Eggs Benedict|b|o|18|eg da gl pk
+Full breakfast|b|od|18|eg pk bf gl da mu to so ga
+Avocado toast|bl|oc|8|gl|Bread, ripe avocado, lemon, salt, pepper.\nToast the bread. Mash the avocado with lemon and salt, and spread it on thickly.
+Oatmeal with fruit|b|c|2|gl da|Rolled oats, milk or water, banana or berries, honey.\nSimmer the oats for about 5 minutes, then top with the fruit and honey.
+Yogurt and granola|b|oc|6|da nu gl so|Yogurt, granola, fruit.\nLayer and serve.
+Ham and cheese toastie|bl|oc|5|pk da gl so|Bread, ham, cheese, butter.\nButter the outsides, fill, and fry on both sides until the cheese melts.
+Burger and fries|ld|od|12|bf gl eg da se to so ga
+Pizza|ld|od|18|gl da to pk so ga
+Fish and chips|ld|od|14|fi gl eg da al ga
+Chicken chop|ld|od|10|ck gl da mu eg so ga
+Caesar salad|ld|od|12|ck eg fi da gl pk ga
+Steak|d|o|30|bf da mu so gl ga
+Aglio olio|ld|oc|6|gl sp ga|Spaghetti, 4 garlic cloves, olive oil, chilli flakes, parsley.\nBoil the pasta. Warm the garlic and chilli gently in oil, then toss with the pasta and a splash of its water.
+Tomato pasta|ld|oc|6|gl to ga|Pasta, tinned tomatoes, garlic, olive oil, basil.\nSoften the garlic in oil, simmer the tomatoes for 15 minutes, then toss with the pasta.
+French toast|b|oc|8|gl eg da|Bread, 2 eggs, milk, butter, honey.\nSoak the bread in the beaten egg and milk, then fry in butter until golden and cooked through.
+Grilled cheese sandwich|bl|oc|5|gl da|Bread, cheese, butter.\nButter the outsides, fill, and fry on both sides until the cheese melts.
+Tomato mozzarella sandwich|bl|oc|7|gl da to|Bread, mozzarella, tomato, basil, olive oil.\nLayer and season. Toast it if you like.
+Margherita pizza|ld|od|16|gl da to ga
+Veggie burger and fries|ld|od|12|gl so da eg se to ga
+Mushroom soup and bread|ld|oc|7|mu da gl ga|Mushrooms, onion, butter, flour, milk, stock, bread.\nSoften the onion and mushrooms in butter, stir in the flour, then add the stock and milk. Simmer until thick, then blend.
+Spaghetti bolognese|ld|odc|12|bf to gl ga|Spaghetti, minced beef, onion, garlic, carrot, tinned tomatoes, olive oil.\nSoften the onion, garlic and carrot, brown the beef, then simmer with the tomatoes for 30 minutes and toss with the pasta.
+Carbonara|ld|od|14|pk eg da gl
+Mushroom risotto|ld|od|16|da mu ga al
+Lasagne|ld|od|15|bf to da gl eg ga
+Grilled salmon and salad|ld|od|20|fi da
+Lamb chop|d|od|18|mt da ga
+Club sandwich|bl|od|12|ck pk eg gl da to
+Mac and cheese|ld|oc|8|da gl|Macaroni, butter, flour, milk, cheddar.\nMake a sauce with the butter, flour and milk, melt in the cheese, then stir in the boiled macaroni.
+Chicken wrap|l|od|10|ck gl da to ga
+Poke bowl|ld|od|15|fi so se gl sp ga
+Vegan grain bowl|ld|od|14|so se gl nu ga
+Vegan burger|ld|od|15|gl so se to ga
+Waffles|b|od|9|gl eg da
+Croissant sandwich|b|od|8|gl da eg pk
+Bagel with cream cheese|b|od|6|gl da se
+Baked potato and beans|ld|c|4|to da|Potato, tinned baked beans, butter, cheese.\nBake the potato at 200°C for about an hour, split it, and top with butter, warm beans and cheese.
+Scrambled eggs on toast|b|c|3|eg da gl|3 eggs, butter, bread, salt.\nStir the eggs gently in butter on low heat until just set, then serve on toast.
+Peanut butter banana toast|b|c|2|gl nu|Bread, peanut butter, banana.\nToast the bread, spread on the peanut butter and top with sliced banana.
+Chickpea salad wrap|l|c|4|gl ga|Tinned chickpeas, red onion, cucumber, tomato, lemon, olive oil, tortilla.\nMash the chickpeas roughly, mix with the chopped vegetables, lemon and oil, and roll in the tortilla.
+Omelette and salad|bl|od|10|eg da
+Eggs and hash browns|b|od|8|eg da
+Smoothie bowl|b|od|10|da nu
+Vegan smoothie bowl|b|od|10|nu
+Boiled eggs and fruit|b|c|2|eg|2 eggs, fruit of your choice.\nBoil the eggs for 7 to 9 minutes, cool them in cold water, and serve with the fruit.
+Fruit and yogurt bowl|b|c|3|da|Plain yogurt, banana, berries or mango, honey.\nTop the yogurt with the chopped fruit and a little honey.
+Overnight oats|b|c|2|so gl|Rolled oats, soy milk, chia seeds, fruit.\nStir the oats, milk and seeds together, leave in the fridge overnight, and top with fruit.`,
+'Indonesian':`Ayam bakar rice|ld|od|9|ck so sp ga
+Bakso|ld|od|8|bf gl so sp ga
+Gado-gado|ld|od|8|nu eg so sh sp ga
+Mie ayam|ld|od|7|ck mu so gl eg ga
+Bebek goreng|ld|od|12|du sh sp ga
+Nasi campur|ld|od|9|ck bf fi eg co so sp ga
+Mi goreng with egg|bld|c|2|gl so eg sp ga|Instant mi goreng, 1 egg.\nBoil and drain the noodles, toss with the seasoning packets, and top with a fried egg.`,
+'Taiwanese':`Braised pork rice|ld|od|8|pk so gl eg al ga
+Taiwanese beef noodles|ld|od|13|bf so gl al sp ga
+Popcorn chicken rice|ld|od|9|ck gl so sp ga
+Gua bao|ld|od|6|pk gl so nu
+Oyster mee sua|ld|od|7|sh pk so gl ga
+Dan bing|b|od|5|eg gl so ga
+Fan tuan|b|od|6|pk eg so gl
+Three-cup chicken|ld|c|7|ck se so gl al ga|Chicken thigh, sesame oil, soy sauce, rice wine, garlic, ginger, basil, rice.\nFry the ginger and garlic in sesame oil, brown the chicken, add the soy sauce and wine, and cook down until sticky. Stir in the basil.`,
+'Hong Kong':`Macaroni soup with ham|b|odc|6|pk gl eg|Macaroni, ham, 1 egg, chicken stock.\nBoil the macaroni, then serve in hot stock with sliced ham and a fried egg.
+Pineapple bun with butter|b|o|3|gl da eg
+Baked pork chop rice|ld|od|12|pk to da gl eg ga
+Roast goose rice|ld|od|14|du so gl se ga
+Satay beef noodles|b|od|7|bf gl nu so sp ga
+Hong Kong French toast|b|od|5|gl eg da nu`,
+'Middle Eastern':`Chicken shawarma wrap|ld|od|10|ck gl se da sp ga
+Falafel wrap|ld|od|9|gl se ga
+Hummus and pita|bl|od|9|gl se ga
+Kebab platter|d|od|16|mt bf ck da gl ga
+Chicken mandi|ld|od|14|ck nu ga
+Shakshuka|b|odc|12|eg to gl sp ga|4 eggs, tinned tomatoes, onion, red pepper, garlic, cumin, paprika, bread.\nSoften the onion and pepper, add the spices and tomatoes and simmer until thick. Crack in the eggs, cover until set, and serve with bread.
+Lentil soup|ld|c|3|ga|Red lentils, onion, carrot, cumin, lemon, olive oil.\nSoften the onion and carrot, add the lentils, cumin and water, simmer for 25 minutes, blend, and finish with lemon.`,
+'Mexican':`Burrito|ld|od|14|bf ck da gl to sp ga
+Tacos|ld|od|14|bf ck pk da gl to sp ga
+Quesadilla|ld|od|12|ck da gl ga
+Burrito bowl|ld|od|14|ck bf da to sp ga
+Bean burrito|ld|od|12|da gl to sp ga
+Nachos|d|od|12|bf da to sp ga
+Bean quesadilla|ld|c|4|da gl ga|Tortillas, tinned black beans, cheese, onion, cumin.\nMash the beans with the onion and cumin, spread on a tortilla with cheese, fold, and fry on both sides until crisp.`};
+const WK={o:'out',d:'deliver',c:'cook'};
+const BUILTIN=Object.entries(MENU).flatMap(([cuisine,t])=>t.split('\n').reduce((a,l)=>{l.includes('|')?a.push(l):a[a.length-1]+='\n'+l;return a},[]).map(l=>{const[name,m,w,price,has,recipe='']=l.split('|');return{id:'c:'+name,name,cuisine,meals:[...m],ways:[...w].map(x=>WK[x]),price:+price,has:has.split(' '),recipe,place:''}}));
+const byName=Object.fromEntries(BUILTIN.map(d=>[d.name.toLowerCase(),d]));
+
+/* ---------- Reading the dietary restrictions box ---------- */
+const MEAT=['pk','bf','ck','mt','du'];
+// id, label, words that trigger it, what gets left out. Longer phrases sit first so "peanut butter" is not read as dairy.
+const RULES=[
+['co','No coconut','coconut milk,coconut',['co']],['so','No soy','soy milk,soya milk,soy sauce,soybean,soy,soya,tofu,tempeh,edamame',['so']],
+['nu','No nuts','peanut butter,peanut,groundnut,nut,cashew,almond,walnut,hazelnut,pistachio',['nu']],
+['halal','Halal','halal,muslim',['pk','al']],['vegan','Vegan','vegan,plant based,plant-based',[...MEAT,'fi','sh','eg','da']],
+// Buddhist vegetarian also leaves out the pungent vegetables (garlic, onion, leek, chives) and alcohol; eggs and dairy vary, so people add those themselves
+['bud','Buddhist vegetarian','buddhist vegetarian,vegetarian buddhist,buddhist',[...MEAT,'fi','sh','ga','al']],['veg','Vegetarian','vegetarian,veggie',[...MEAT,'fi','sh']],['pesc','Pescatarian','pescatarian,pescetarian',MEAT],['kosher','Kosher','kosher',['pk','sh']],
+['red','No red meat','red meat',['pk','bf','mt']],['meat','No meat','meat',MEAT],['sea','No seafood','seafood,sea food',['fi','sh']],
+['sh','No shellfish','shellfish,prawn,shrimp,crab,lobster,crayfish,clam,cockle,mussel,oyster,scallop,squid,sotong,octopus,crustacean,mollusc',['sh']],
+['fi','No fish','fish,salmon,tuna,anchovy,ikan bilis',['fi']],['pk','No pork','pork,bacon,ham,lard',['pk']],['bf','No beef','beef,steak',['bf']],
+['ck','No chicken','chicken',['ck']],['poultry','No poultry','poultry',['ck','du']],['mt','No mutton','mutton,lamb,goat',['mt']],['du','No duck','duck',['du']],
+['eg','No egg','egg',['eg']],['da','No dairy','dairy,milk,lactose,cheese,butter,cream,yogurt,yoghurt',['da']],['gl','No gluten','gluten,wheat,celiac,coeliac,flour',['gl']],
+['se','No sesame','sesame',['se']],['mu','No mushrooms','mushroom',['mu']],['to','No tomato','tomatoes,tomato',['to']],['al','No alcohol','alcohol,wine,beer',['al']],
+['ga','No garlic or onion','spring onion,garlic,onion,shallot,scallion,leek,chive,allium',['ga']],
+['sp','Not spicy','spicy,chilli,chili,spice',['sp']]].map(([id,label,words,codes])=>({id,label,words:words.split(','),codes}));
+const FILLER=new Set("i im i'm am is are my me we a an the to of for with at all any some also only just very really too much many no not non none nil na n nope nothing never free without avoid avoiding cannot can can't cant do don't dont does have has got eat eating eats food foods meal meals dish dishes diet diets dietary restriction restrictions requirement allergic allergy allergies intolerant intolerance sensitive sensitivity severe mild please dislike hate like prefer product products stuff things based person it".split(' '));
+const near=(a,b,m)=>{if(Math.abs(a.length-b.length)>m)return false;let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(r[j]+1,q[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=q}return r[b.length]<=m};
+// Splits the text into phrases and finds which rule each word belongs to, keeping positions so words can be taken out again
+function scan(text){
+  const t=String(text||''),lc=t.toLowerCase().replace(/[‘’]/g,"'"),src=lc.length===t.length?lc:t,segs=[];let at=0;
+  for(const m of [...src.matchAll(/[,;\n.&\/+()]|\band\b|\bor\b|\bbut\b/g),{index:src.length,0:''}]){
+    let seg=src.slice(at,m.index);const hits=[],unknown=[],mask=(i,n,id)=>{hits.push({id,s:i,e:i+n});seg=seg.slice(0,i)+' '.repeat(n)+seg.slice(i+n)};
+    for(const r of RULES)for(const w of r.words){const re=new RegExp('(?<![a-z])'+w+'(e?s)?(?![a-z])');for(let h;(h=re.exec(seg));)mask(h.index,h[0].length,r.id)}
+    for(const w of [...seg.matchAll(/[\p{L}\p{N}']+/gu)]){if(FILLER.has(w[0]))continue;
+      const n=w[0].length>7?2:1,r=w[0].length>4&&RULES.find(r=>r.words.some(x=>x.length>4&&(near(w[0],x,n)||near(w[0],x+'s',n))));
+      r?mask(w.index,w[0].length,r.id):unknown.push(w[0])}
+    segs.push({text:t.slice(at,m.index),sep:t.slice(m.index,m.index+m[0].length),hits,unknown});at=m.index+m[0].length}
+  return segs}
+function readNeeds(text){const segs=scan(text),hit=new Set(segs.flatMap(x=>x.hits.map(h=>h.id)));
+  if(hit.has('bud')||hit.has('vegan'))hit.delete('veg'); // both are stricter than plain vegetarian, so it adds nothing
+  return{rules:RULES.filter(r=>hit.has(r.id)),unknown:segs.filter(x=>x.unknown.length).map(x=>x.unknown.join(' '))}}
+// Takes one restriction's words out of the text. A phrase that was only about it goes completely.
+function dropNeed(text,id){const out=[];
+  for(const x of scan(text)){const mine=x.hits.filter(h=>h.id===id);
+    if(mine.length&&mine.length===x.hits.length&&!x.unknown.length){if(out.length&&!x.sep)out[out.length-1].sep='';continue}
+    let t=x.text;for(const h of mine.sort((a,b)=>b.s-a.s))t=t.slice(0,h.s)+t.slice(h.e);out.push({t,sep:x.sep})}
+  return out.map(x=>x.t+x.sep).join('').replace(/[ \t]+/g,' ').replace(/ ([,;.])/g,'$1').replace(/^[\s,;]+|[\s,;]+$/g,'')}
+
+// Restrictions are written the same way everywhere, as on the buttons: "Halal, No beef, Buddhist vegetarian"
+const tidy=t=>RULES.reduce((t,r)=>t.replace(new RegExp('(^|[,;\\n]\\s*)'+r.label+'(?=\\s*($|[,;\\n]))','gi'),(_,a)=>a+r.label),String(t||'')).replace(/(^|[,;\n]\s*)([a-z])/g,(_,a,c)=>a+c.toUpperCase()).replace(/\bbuddhist\b/g,'Buddhist');
+const cap=w=>w.charAt(0).toUpperCase()+w.slice(1);
+// The three vegetarian types already include some other buttons (vegan includes No egg, for example). Those can't be chosen as well.
+const TYPES=['veg','vegan','bud'],EXTRA=['bf','pk','sea','eg','da'],ruleOf=id=>RULES.find(r=>r.id===id);
+const typesIn=t=>readNeeds(t).rules.map(r=>r.id).filter(i=>TYPES.includes(i));
+const covered=t=>EXTRA.filter(id=>typesIn(t).some(v=>ruleOf(id).codes.every(c=>ruleOf(v).codes.includes(c))));
+const addNeed=(t,id)=>readNeeds(t).rules.some(r=>r.id===id)?t:((scan(t).some(x=>x.hits.length||x.unknown.length)?t.trim():'').replace(/[,;]$/,'')+', '+ruleOf(id).label).replace(/^, /,'');
+// Takes out words that the chosen type already includes, and remembers them in p.held so they come back if the type changes to one that doesn't
+function settle(p){const inc=covered(p.needs);
+  for(const id of inc)if(readNeeds(p.needs).rules.some(r=>r.id===id)){p.needs=dropNeed(p.needs,id);if(!p.held.includes(id))p.held.push(id)}
+  for(const id of p.held.filter(h=>!inc.includes(h)))p.needs=addNeed(p.needs,id);
+  p.held=p.held.filter(h=>inc.includes(h));p.needs=tidy(p.needs)}
+const needsOf=p=>{const n=readNeeds(p.needs);n.codes=new Set(n.rules.flatMap(r=>r.codes));return n};
+
+/* ---------- Saved data: kept on this device only ---------- */
+const KEY='dinner-decider-v1'; // kept from the first version so saved dishes still load
+let D={docs:{}};try{D={docs:{},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let localOk=true;
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({docs:D.docs}));localOk=true}catch{localOk=false}};
+const status=()=>{const s=$('#saved');s.hidden=U.view==='decide'&&localOk;s.textContent=localOk?'Saved on this device':'Not saved: storage is blocked'};
+const put=(id,v)=>{v===null?delete D.docs[id]:D.docs[id]=v;keep()};
+
+/* ---------- Eateries near you: government open data bundled with the app ---------- */
+let PLACES=null,PCS=null,DATA_DATE='';
+const KINDS={h:'Hawker centre',c:'Coffee shop or food court',f:'Restaurant or food shop'};
+const kind=x=>KINDS[x.k]+(x.stalls?` · ${x.stalls} food stalls`:'');
+fetch('data/places.json').then(r=>r.json()).then(j=>{DATA_DATE=j.updated||'';PLACES=j.places.map(([name,k,y,x,addr,pc,tags,stalls])=>({name,k,y,x,addr,pc:String(pc||''),tags:tags||[],stalls:stalls||0}));PCS=(j.pcs||[]).map(([pc,y,x])=>({pc:String(pc),y,x})).concat(PLACES.filter(p=>p.pc));if(U.run||U.view==='about')render()})
+  .catch(()=>{PLACES=[];if(U.run)render()});
+const LOCAL=new Set(['Chinese','Malay','Indian','Peranakan']),ASIAN=new Set(['Japanese','Korean','Thai','Indonesian','Taiwanese','Vietnamese','Hong Kong']);
+const HAWKER_WEST=new Set(['Chicken chop','Fish and chips','Spaghetti bolognese','Aglio olio','Lamb chop','Burger and fries']);
+// What a place probably sells. Nobody publishes menus, so hawker centres and food courts are assumed to sell the usual local dishes,
+// and any other shop only what its name suggests (worked out when the data was prepared: a dish name, or "C:" and a cuisine)
+const atHawker=d=>d.ways.includes('out')&&(LOCAL.has(d.cuisine)&&d.price<=12||HAWKER_WEST.has(d.name));
+const sells=(pl,d)=>pl.k==='h'?atHawker(d):pl.k==='c'?atHawker(d)||d.ways.includes('out')&&d.price<=12&&ASIAN.has(d.cuisine)
+  :d.ways.some(w=>w!=='cook')&&(pl.tags.includes(d.name)||!!d.cuisine&&pl.tags.includes('C:'+d.cuisine));
+const why=(pl,d)=>pl.k==='h'?'Most hawker centres have a stall for this. Check the stall directory there.':pl.k==='c'?'Food courts and coffee shops usually have a stall for this.'
+  :pl.tags.includes(d.name)?`Its name mentions ${d.name.toLowerCase()}.`:`Its name suggests ${d.cuisine} food.`;
+const dist=(a,b)=>{const r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r*Math.cos((a.y+b.y)/2*r);return 6371e3*Math.hypot(dx,dy)};
+const walk=m=>Math.max(1,Math.round(m*1.3/80)); // streets aren't straight lines, so add 30%, at 80 m a minute
+const far=(m,t)=>t?`About ${walk(m)} min walk`:m<1000?`About ${Math.max(50,Math.round(m/50)*50)} m away`:`About ${(m/1000).toFixed(1)} km away`;
+const loc=()=>D.docs.loc||null;
+// Postal codes are placed on this device only, from HDB's list of blocks and the places' own postal codes.
+// A code that isn't on the list (most private homes) gets the average of nearby codes, which share their first digits
+function locate(pc){if(!PCS)return null;for(const n of[6,4,3,2]){const m=PCS.filter(p=>p.pc.slice(0,n)===pc.slice(0,n));
+  if(m.length)return{y:m.reduce((s,p)=>s+p.y,0)/m.length,x:m.reduce((s,p)=>s+p.x,0)/m.length,rough:n<6}}return null}
+const credit=()=>`<p class="small soft credit">Restaurants and food courts © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence. Hawker centres and HDB postal codes from <a href="https://data.gov.sg" target="_blank" rel="noopener">data.gov.sg</a>, under the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>${DATA_DATE?'. Downloaded '+esc(DATA_DATE):''}.</p>`;
+
+/* ---------- Learning: dishes you accept come up more often, ones you turn down less ---------- */
+const taste=()=>D.docs.taste?.s||{};
+const like=(d,n)=>{if(U.run?.mode!=='solo')return;const s={...taste()},k=d.name.toLowerCase();s[k]=Math.max(-3,Math.min(5,(s[k]||0)+n));put('taste',{kind:'taste',s})};
+const weight=d=>Math.exp(.5*(taste()[d.name.toLowerCase()]||0));
+function wpick(pool){let t=pool.reduce((s,d)=>s+weight(d),0)*Math.random();for(const d of pool){t-=weight(d);if(t<=0)return d}return pool[pool.length-1]}
+
+const ofKind=k=>Object.entries(D.docs).filter(([,v])=>v.kind===k).map(([id,v])=>({...v,id}));
+// Dishes saved by the first version have no meals, cuisine or contents: borrow them from the built-in dish of the same name
+const own=()=>ofKind('food').map(f=>{const b=byName[f.name.toLowerCase()];return{place:'',recipe:'',...f,own:true,meals:f.meals||b?.meals||['l','d'],cuisine:f.cuisine??b?.cuisine??'',has:f.has?(f.ga||f.has.includes('ga')?f.has:[...f.has,'ga?']):b?.has}}).sort((a,b)=>a.name.localeCompare(b.name));
+const dishes=()=>{const mine=own(),names=new Set(mine.map(f=>f.name.toLowerCase()));return[...mine,...BUILTIN.filter(d=>!names.has(d.name.toLowerCase()))]};
+const dish=id=>own().find(f=>f.id===id)||BUILTIN.find(d=>d.id===id)||{id,name:'Removed dish',cuisine:'',meals:[],ways:['out'],price:0,has:[],place:'',recipe:''};
+const past=()=>ofKind('dinner').sort((a,b)=>b.at-a.at);
+const OLD={halal:['pk','al'],veg:[...MEAT,'fi','sh'],vegan:[...MEAT,'fi','sh','eg','da'],nopork:['pk'],nobeef:['bf'],nosea:['fi','sh'],nonut:['nu'],nodairy:['da'],nogluten:['gl'],noegg:['eg']};
+const OLDNAME={halal:'halal',veg:'vegetarian',vegan:'vegan',nopork:'no pork',nobeef:'no beef',nosea:'no seafood',nonut:'no nuts',nodairy:'no dairy',nogluten:'no gluten',noegg:'no egg'};
+const FIELDS=['name','needs','held','way','budget'];
+const keepFields=p=>Object.fromEntries(FIELDS.map(k=>[k,p[k]]));
+const me=()=>{const o=D.docs.prefs;return D.docs.me||(o?{way:wayOf(o),budget:o.budget,fresh:o.fresh,needs:(o.diets||[]).map(d=>OLDNAME[d]).join(', ')}:{})};
+// Drops or converts what earlier versions saved: neighbourhood, several ways to eat, switched-off restrictions
+const person=b=>{b=b||{};const{ways,area,off,get,street,hood,find,...rest}=JSON.parse(JSON.stringify(b));if(off)rest.needs=off.reduce(dropNeed,rest.needs||'');if(rest.needs)rest.needs=tidy(rest.needs);return{name:'',needs:'',held:[],way:'outside',eat:null,budget:0,fresh:true,cui:'any',seen:[],out:[],ids:[],land:null,dish:null,...rest,way:wayOf(b)}};
+
+/* ---------- Which dishes fit this person ---------- */
+const safe=(d,codes)=>{if(!codes.size)return true;if(d.has)return!d.has.includes('*')&&!(codes.has('ga')&&d.has.includes('ga?'))&&!d.has.some(h=>codes.has(h));
+  const ok=new Set((d.diets||[]).flatMap(t=>OLD[t]||[]));return[...codes].every(c=>ok.has(c))};
+// Variety: only offered, and only applied, once the person has their own meals logged on more than 3 different days
+const solo=()=>past().filter(x=>!(x.picks?.length>1));
+const hasVariety=()=>U.run.mode==='solo'&&new Set(solo().map(x=>new Date(x.at).toDateString())).size>3;
+function fit(p){
+  const {codes}=needsOf(p),recent=new Set(p.fresh&&hasVariety()?solo().filter(x=>Date.now()-x.at<3*864e5).map(x=>x.name.toLowerCase()):[]);
+  const pl=U.run.place;return dishes().filter(d=>d.meals.includes(U.run.meal)&&(!pl||sells(pl,d))&&can(d,p.way)&&!(p.budget&&cost(d,p.way)>p.budget)&&!recent.has(d.name.toLowerCase())&&safe(d,codes))}
+const unsure=p=>{const{codes}=needsOf(p);return codes.size?own().filter(d=>(!d.has||d.has.includes('ga?'))&&!safe({...d,has:undefined},codes)&&!d.has?.some(h=>codes.has(h))).length:0};
+const inCui=(d,c)=>c==='any'||(c==='mine'?d.own:d.cuisine===c);
+const cuisines=list=>{const o=[];if(list.some(d=>d.own))o.push(['mine','My dishes',list.filter(d=>d.own).length]);for(const c of new Set([...Object.keys(MENU),...list.map(d=>d.cuisine)]))if(c)o.push([c,c,list.filter(d=>d.cuisine===c).length]);return o};
+const facts=(d,p)=>[p?WAYS[p.way]:Object.keys(WAYS).filter(w=>can(d,w)).map((w,i)=>i?WAYS[w].toLowerCase():WAYS[w]).join(' or '),d.price?'about $'+cost(d,p?.way):''].filter(Boolean).join(', ');
+
+/* ---------- Screens ---------- */
+// U is everything on screen that isn't saved yet. run: {mode, meal, people, i (whose turn), step, redo, log}
+const hour=new Date().getHours();
+let U={view:'decide',meal:hour<11?'b':hour<16?'l':'d',n:0,run:null,edit:null};
+const cur=()=>U.run.people[U.run.i];
+const mealName=()=>MEALS[U.run?U.run.meal:U.meal].toLowerCase();
+const who=(p,i)=>p.name.trim()||'Person '+(i+1);
+const chips=(a,map,on)=>`<div class="row">${Object.entries(map).map(([k,n])=>`<button data-a="${a}" data-v="${k}" aria-pressed="${on.includes(k)}">${n}</button>`).join('')}</div>`;
+const tiles=(a,map,on,c='')=>`<div class="tiles ${c}">${(Array.isArray(map)?map:Object.entries(map)).map(([k,n,off])=>`<button data-a="${a}" data-v="${esc(k)}" aria-pressed="${on.includes(k)}" ${off?'disabled':''}>${esc(n)}</button>`).join('')}</div>`;
+const stage=x=>`<div class="stage">${x}</div>`;
+const plate=(inner,dish)=>`<div class="table"><svg class="cut l" viewBox="0 0 30 260" aria-hidden="true"><ellipse cx="15" cy="38" rx="14" ry="27" fill="#fffdf7"/><ellipse cx="15" cy="36" rx="9" ry="19" fill="#e2d4bd"/><path d="M11 62h8l2 180q-6 8-12 0z" fill="#fffdf7"/></svg><div class="plate ${dish?'dish':''}">${inner}</div><svg class="cut r" viewBox="0 0 30 260" aria-hidden="true"><path d="M5 4h7l-2 250H7z M19 4h7l-3 250h-3z" fill="#c9281a"/><path d="M5 4h7v34H5z M19 4h7v34h-7z" fill="#2b1030"/></svg></div>`;
+const back='<button class="plain" data-a="back">Back</button>',quit='<button class="plain" data-a="home">Start over</button>';
+const turn=()=>U.run.mode==='group'?`<p><b>${esc(who(cur(),U.run.i))}</b>, ${U.run.i+1} of ${U.run.people.length}</p>`:'';
+
+const MAXN=20,groupN=()=>U.n||Math.min(MAXN,D.docs.group?.people?.length||4);
+function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
+  return `<div class="two home"><div class="col"><h1 tabindex="-1">What do you want to eat?</h1>
+  ${q&&f?'<button class="quick" data-a="quick"><b>Decide for me</b><span>Uses your answers from last time</span></button>':''}
+  <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
+  <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}<p class="small soft" style="margin-top:8px">${f?'Spin for a dish, then find where to get it.':'Pick a place near you, then spin for what to eat there.'}</p></fieldset>
+  <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Individual</b><span>Spin the wheel for yourself.</span></button>
+  <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>${f?'Everyone takes a turn, then you can find one place that has everyone\'s food.':'Choose one place together, then everyone spins for their own dish.'}</span></button></div></fieldset>
+  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people are in your group?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div></div>
+  ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
+
+const COMMON=['halal','veg','vegan','bud','bf','pk','sea','nu','eg','da'];
+const heard=p=>{const n=needsOf(p),on=n.rules.map(r=>r.id),more=n.rules.filter(r=>!COMMON.includes(r.id)),inc=covered(p.needs),bud=on.includes('bud'),vegan=on.includes('vegan');
+  const note=bud&&vegan?'Together, these leave out meat, seafood, eggs, dairy, garlic, onion, leek, chives and alcohol.':bud?'Buddhist vegetarian leaves out meat, seafood, garlic, onion, leek, chives and alcohol. If you also avoid eggs or dairy, choose No egg or No dairy too.':vegan?'Vegan leaves out meat, seafood, eggs and dairy. If you also avoid garlic and onion, choose Buddhist vegetarian with No egg and No dairy instead.':on.includes('veg')?'Vegetarian leaves out meat and seafood. Eggs, dairy, garlic and onion stay in.':'';
+  const top=`<fieldset id="common"><legend>Common restrictions</legend><div class="row">${COMMON.map(i=>`<button data-a="need" data-v="${i}" aria-pressed="${on.includes(i)&&!inc.includes(i)}" ${inc.includes(i)?'disabled':''}>${ruleOf(i).label}</button>`).join('')}</div></fieldset>`,rest=`${more.length?`<div class="row"><span>Also from your text:</span>${more.map(r=>`<button class="tag" data-a="need" data-v="${r.id}" aria-label="Remove ${r.label}">${r.label} ×</button>`).join('')}</div>`:''}
+  ${note?`<p class="note">${note}</p>`:''}
+  ${n.unknown.length?`<p class="note">The app can't check dishes for “${esc(n.unknown.join('”, “'))}”, so please look out for it yourself.</p>`:''}`;
+  return{top,rest,state:COMMON.map(i=>[i,on.includes(i)&&!inc.includes(i),inc.includes(i)])}};
+
+const count=p=>{const n=fit(p).length;return `<b>${n}</b><span>${n===1?'dish fits':'dishes fit'} your ${mealName()}</span>`};
+
+function viewYou(){const p=cur(),g=U.run.mode==='group',n=fit(p).length;
+  return `<div class="two ask"><div class="col">${turn()}<h1 tabindex="-1">${g?'Tell us about you':'About you'}</h1>
+  ${g?`<label class="big" for="p-name">What's your name?<input id="p-name" data-p="name" maxlength="30" autocomplete="off" placeholder="Person ${U.run.i+1}" value="${esc(p.name)}"></label>`:''}
+  <label class="big grow" for="p-needs">What dietary restrictions do you have?<span>Type your own or tap the common ones. Leave it blank if you have none.</span><textarea id="p-needs" data-p="needs" rows="3" maxlength="300" placeholder="For example: halal, allergic to prawns, no mushrooms">${esc(p.needs)}</textarea></label>
+  <div id="heard" class="stack" style="gap:20px">${(h=>h.top+`<div id="more" class="stack" style="gap:20px" ${h.rest.trim()?'':'hidden'}>${h.rest}</div>`)(heard(p))}</div></div>
+  ${stage(plate(`<div id="count" style="display:grid">${count(p)}</div>`))}<div class="dock"><span id="fits">${n} ${n===1?'dish fits':'dishes fit'} your ${mealName()}</span><button class="go" data-a="toHow">Next</button><div class="row">${back}${quit}</div></div></div>`}
+
+function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).length,u=unsure(p),text=n===1?'dish to choose from':'dishes to choose from';
+  return `<div class="two ask"><div class="col">${turn()}<h1 tabindex="-1">What are you in the mood for?</h1>
+  ${U.run.place?`<p class="note">Dishes ${esc(U.run.place.name)} probably sells.</p>`:`<fieldset class="grow"><legend>Home-cooked or outside food?</legend>${tiles('way',WAYS,[p.way])}</fieldset>`}
+  <fieldset class="grow"><legend>What's the most you'd spend?</legend>${tiles('budget',BUDGETS,[p.budget],'five')}</fieldset>
+  <fieldset class="grow" style="flex-grow:4"><legend>Which cuisine do you feel like?</legend>${tiles('cui',[['any','Any cuisine'],...cuisines(list).filter(([k,,c])=>c||!U.run.place||p.cui===k).map(([k,t,c])=>[k,t,!c&&p.cui!==k])],[p.cui],'flow')}</fieldset>
+  ${hasVariety()?`<fieldset><legend>Variety</legend><button data-a="fresh" aria-pressed="${p.fresh}">Skip what I ate in the last 3 days</button></fieldset>`:''}
+  ${n?'':'<p class="note">Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.</p>'}
+  ${u?`<p class="small soft">${u} of your own dishes ${u===1?'is':'are'} left out because you haven't said what's in ${u===1?'it':'them'}. You can fill that in under My dishes.</p>`:''}</div>
+  ${stage(plate(`<b>${n}</b><span>${text}</span>`))}<div class="dock"><span id="fits">${n} ${text}</span><button class="go" data-a="toWheel" ${n?'':'disabled'}>Go to the wheel</button><div class="row">${back}${quit}</div></div></div>`}
+
+const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="small">${p.way==='cook'?'Check your ingredients first':'Recipes vary, so check with the stall first'}: ${esc(l.join(', '))}.</p>`:''};
+function viewWheel(){const p=cur();
+  if(p.land){const d=dish(p.land),last=p.ids.length===1&&!U.run.quick;
+    return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, take it off the wheel'}</button></div>${U.run.quick?'<p class="small soft">Picked from your answers last time. Dishes you choose often come up more.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
+  return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
+
+function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
+  return `<div class="mid" style="max-width:960px">${turn()}<h1 tabindex="-1">${cs.length||rest.length?'Want to consider another cuisine?':"That's every dish that fits"}</h1><p>${cs.length?(p.ids.length?'Pick one for a fresh wheel.':'You turned down everything on that wheel. Pick a cuisine for a fresh one.'):'You can bring back the ones you turned down, or change your budget and other choices.'}</p>
+  ${cs.length?`<div class="tiles ways flow" style="width:100%">${cs.map(([k,t,c])=>`<button data-a="swap" data-v="${esc(k)}"><b>${k===p.cui?'More '+esc(t):esc(t)}</b><span>${c} ${c===1?'dish':'dishes'}</span></button>`).join('')}</div>`:''}
+  <div class="row">${rest.length?'<button class="go" data-a="swap" data-v="any">Surprise me</button>':''}${p.out.length?'<button data-a="redo">Bring back turned-down dishes</button>':''}<button data-a="limits">Change my choices</button></div>${quit}</div>`}
+
+/* ---------- Finding a place: tabao or order in, postal code, then the closest places ---------- */
+// U.run.ctx says what the places are for: 'dish' (one person's chosen dish), 'group' (everyone's dishes) or 'place' (choosing the place first)
+function viewGet(){const r=U.run,c=r.ctx,d=c==='dish'?dish(cur().dish):null;
+  return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">${c==='group'?'How will everyone get it?':c==='place'?'How do you want to eat?':'How will you get it?'}</h1>${d?`<p><b>${esc(d.name)}</b></p>`:''}
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='tabao'&&c==='place'?'Go there to eat or take away.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
+  ${c==='dish'?`<div class="row"><button class="plain" data-a="skipPlace">Skip, I'll sort it out myself</button></div>`:''}<div class="row">${back}${quit}</div></div>`}
+function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
+  return `<div class="two ask"><div class="col">${r.ctx==='dish'?turn():''}<h1 tabindex="-1">Where are you?</h1>
+  <label class="big" for="pc">Your postal code<span>Six digits, like 529510. It's looked up on this device and never sent anywhere.</span><input id="pc" inputmode="numeric" maxlength="6" autocomplete="postal-code" enterkeyhint="search" value="${esc(r.pc??l?.pc??'')}"></label>
+  ${r.locErr?`<p class="note" role="alert">${esc(r.locErr)}</p>`:''}</div>
+  ${stage(plate(`<b>${r.ctx==='dish'?esc(dish(cur().dish).name):'Nearby'}</b>`,1))}<div class="dock"><button class="go" data-a="findPc" ${busy?'disabled':''}>${busy?'Looking it up…':'Find places'}</button><div class="row">${back}${quit}</div></div></div>`}
+// Places for this step, closest first. A group's places are ranked by how many people's dishes they have
+function candidates(){const r=U.run,l=loc(),t=r.get==='tabao';if(!l||!PLACES)return[];
+  let list=PLACES.map(pl=>({pl,m:dist(l,pl)}));if(!t)list=list.filter(z=>z.m<=3000);
+  if(r.ctx==='dish'){const d=dish(cur().dish);return list.filter(z=>sells(z.pl,d)).sort((a,b)=>a.m-b.m)}
+  if(r.ctx==='group'){const ds=r.people.filter(p=>p.way==='outside'&&p.dish).map(p=>dish(p.dish));
+    list=list.map(z=>({...z,has:ds.filter(d=>sells(z.pl,d))})).filter(z=>z.has.length);if(t&&list.some(z=>z.m<=2500))list=list.filter(z=>z.m<=2500);
+    return list.sort((a,b)=>b.has.length-a.has.length||a.m-b.m)}
+  const ok=dishes().filter(d=>d.meals.includes(r.meal));return list.filter(z=>ok.some(d=>sells(z.pl,d))).sort((a,b)=>a.m-b.m)}
+const groupDishes=()=>U.run.people.filter(p=>p.way==='outside'&&p.dish);
+function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='tabao',c=r.ctx,d=c==='dish'?dish(cur().dish):null,n=r.page||0,page=list.slice(n*4,n*4+4),all=groupDishes().length;
+  const label=c==='group'?'Choose this place':c==='place'?'Eat from here':t?'Get it here':'Order from here';
+  const title=c==='dish'?(t?`Where to tabao ${esc(d.name)}`:`Order ${esc(d.name)} from`):c==='group'?'One place for everyone':t?'Places near you':'Places that can deliver to you';
+  const foot=`<div class="row" style="justify-content:center">${c==='dish'?'<button class="plain" data-a="skipPlace">Skip, I\'ll decide myself</button>':''}${back}${quit}</div>${credit()}`;
+  if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
+  if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${t?'near you':'within 3 km'}.`:'No places turned up near that postal code.'} ${t?'':'Try Tabao, which looks further away.'}</p>${foot}</div>`;
+  const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
+  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,t)}</b>${reason(z)?' · '+esc(reason(z)):''}</p><div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
+  const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
+  return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
+  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'':'All within 3 km, so most should deliver to you. Check in the delivery app. '}Places come from public records and may have closed, so check opening hours before you go.</p>
+  <ul class="list places">${page.map((z,j)=>card(z,n*4+j)).join('')}</ul>${earlier}
+  <div class="row" style="justify-content:center"><button data-a="morePl">${list.length>(n+1)*4?'Show the next closest':'Start again from the closest'}</button></div>${foot}</div>`}
+
+// Only a home-cooked dish with no saved recipe gets a link
+function links(d,p){if(p.way!=='cook'||d.recipe)return '';
+  const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
+  return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
+const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Tabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>
+  ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||'')+' Singapore')}" target="_blank" rel="noopener">Directions</a></div>`:''}</div>`:'';
+const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
+function viewEnd(){const r=U.run;
+  if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
+    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
+  const g=groupDishes().length,x=r.place;
+  return `<div class="mid" style="max-width:none"><h1 tabindex="-1">Here's what everyone is having</h1><p>${MEALS[r.meal]} for ${r.people.length}</p>
+  ${x?placeInfo(x,r.get!=='order'):g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
+
+const SLICE=[['#c9281a','#fff'],['#fffdf7','#2b1030'],['#2b1030','#fff'],['#f29a1f','#2b1030']];
+function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.PI/180;return(200+r*Math.cos(t)).toFixed(1)+' '+(200+r*Math.sin(t)).toFixed(1)};
+  return `<div class="wheel"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="Wheel with ${ids.map(i=>esc(dish(i).name)).join(', ')}"><circle cx="200" cy="200" r="198" fill="#fffdf7"/>${ids.map((id,i)=>{const[c,t]=SLICE[n%4===1&&i===n-1?1:i%4],nm=dish(id).name.replace(/^Vegetarian/,'Veg'),x=nm.length>23?nm.slice(0,22)+'…':nm;return `<path d="M200 200L${pt(i*st,188)}A188 188 0 ${st>180?1:0} 1 ${pt((i+1)*st,188)}Z" fill="${c}" stroke="#fffdf7" stroke-width="2"/><text x="376" y="200" dominant-baseline="central" text-anchor="end" font-size="${x.length>18?13:x.length>14?15:18}" ${x.length>20?'textLength="144" lengthAdjust="spacingAndGlyphs"':''} font-weight="600" fill="${t}" transform="rotate(${(i+.5)*st-90} 200 200)">${esc(x)}</text>`}).join('')}<circle cx="200" cy="200" r="26" fill="#fffdf7"/><circle cx="200" cy="200" r="17" fill="#c9281a"/></svg></div>`}
+
+function viewDishes(){
+  if(U.edit)return viewEdit();const l=own();
+  return `<div class="col"><div class="row" style="justify-content:space-between"><h1 tabindex="-1">My dishes</h1><button class="go" data-a="new">Add a dish</button></div><p>The app already has ${BUILTIN.length} dishes. Add your own favourites here and they'll join the wheel.</p>${l.length?`<ul class="list">${l.map(f=>`<li><div><h3>${esc(f.name)}</h3><p class="small soft">${esc(f.meals.map(m=>MEALS[m]).join(', '))}. ${esc(facts(f))}${f.has?'':". Contents not filled in, so it's hidden when there are dietary restrictions"}</p></div><div class="row"><button class="plain" data-a="edit" data-v="${f.id}" aria-label="Edit ${esc(f.name)}">Edit</button><button class="plain" data-a="del" data-v="${f.id}" aria-label="Remove ${esc(f.name)}">Remove</button></div></li>`).join('')}</ul>`:'<p>Home cooking and a favourite stall are good ones to start with.</p>'+stage(plate('<b>0</b><span>dishes of your own</span>'))}</div>`}
+
+function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c=>[c,c]));
+  return `<div class="stack" style="max-width:720px;margin:auto"><h1 tabindex="-1">${f.id?'Edit dish':'Add a dish'}</h1><div class="form">
+  <label for="e-name">What's the dish?<input id="e-name" data-f="name" maxlength="60" value="${esc(f.name)}"></label>
+  <fieldset><legend>Which meals is it good for?</legend>${chips('emeal',MEALS,f.meals)}</fieldset>
+  <fieldset><legend>Home-cooked or outside food?</legend><p class="small soft" style="margin-bottom:9px">Choose both if you sometimes cook it and sometimes buy it.</p>${chips('eway',WAYS,Object.keys(WAYS).filter(w=>can(f,w)))}</fieldset>
+  <fieldset><legend>Which cuisine is it?</legend>${chips('ecui',cs,[f.cuisine])}</fieldset>
+  <label for="e-price">Price per person ($)<input id="e-price" data-f="price" type="number" inputmode="decimal" min="0" step="0.5" value="${f.price||''}"></label>
+  <fieldset><legend>What's in it?</legend><p class="small soft" style="margin-bottom:9px">Tick everything that applies. This is how the app respects dietary restrictions.</p><div class="row">${Object.entries(CONTAINS).map(([k,n])=>`<button data-a="ehas" data-v="${k}" aria-pressed="${!!f.has?.includes(k)}">${n}</button>`).join('')}<button data-a="ehas" data-v="none" aria-pressed="${f.has?.length===0}">None of these</button></div></fieldset>
+  <label for="e-place">Favourite place or stall<input id="e-place" data-f="place" maxlength="120" value="${esc(f.place)}"></label>
+  <label for="e-recipe">Ingredients and steps<textarea id="e-recipe" data-f="recipe" rows="4">${esc(f.recipe)}</textarea></label>
+  <div class="row"><button class="go" data-a="save">Save dish</button><button data-a="cancel">Cancel</button></div></div></div>`}
+
+function viewAbout(){return `<div class="col" style="gap:22px"><h1 tabindex="-1">About Meal decider</h1>
+  <p>Can't decide what to eat? Spin for a dish that fits your diet, budget and cuisine, then find places near you that probably sell it. Or start with a place and spin for what to eat there.</p>
+  <h2>Your information stays on this device</h2><p>Your dietary restrictions, dishes, past meals and postal code are saved only in this browser. There's no account and no server, and your postal code is looked up on this device without being sent anywhere.</p>
+  <button data-a="wipe" style="justify-self:start">Delete everything saved on this device</button>
+  <h2>Where the eateries come from</h2><p>Hawker centres come from the National Environment Agency and postal codes from HDB, both on data.gov.sg. Restaurants, food courts and coffee shops come from OpenStreetMap, the map anyone can edit. The list is refreshed every month${DATA_DATE?`, most recently on ${esc(DATA_DATE)}`:''}. Nobody publishes menus, so the app guesses what a place sells: hawker centres and food courts are assumed to sell the usual local dishes, and other places only what their name or listed cuisine suggests. Some places may have closed, and some won't be listed.</p>
+  <p>The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
+  <h2>Check before you eat</h2><p>What each dish contains is a general estimate, not a guarantee. If you have an allergy, or need food to be halal-certified, check with the stall.</p>
+  <p class="small soft">Meal decider is an independent project and isn't connected to or endorsed by any government agency.</p>${credit()}</div>`}
+function viewPast(){const t=Object.keys(taste()).length,p=past();
+  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${t?`<p class="note">The app has learned from ${t} ${t===1?'dish':'dishes'} you chose or turned down, so the ones you like come up more often. <button class="plain" data-a="resetTaste">Start fresh</button></p>`:''}${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Once you settle on a meal it shows up here, so the app can avoid repeating it too soon.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
+
+/* ---------- Moving through the steps ---------- */
+function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=[];p.cui=c;while(ids.length<8&&ids.length<pool.length){const d=wpick(pool.filter(x=>!ids.includes(x.id)));ids.push(d.id)}p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
+function remember(){const r=U.run;if(r.mode==='solo')put('me',{kind:'me',...keepFields(cur()),fresh:cur().fresh});else{const old=D.docs.group?.people||[];put('group',{kind:'group',people:[...r.people.map(keepFields),...old.slice(r.people.length).map(p=>keepFields(person(p)))]})}}
+function advance(){const r=U.run;if(r.redo||r.i===r.people.length-1)finish();else{r.i++;r.step='you'}}
+// Decide for me: one dish at a time, picked from the saved answers, favourites more likely
+function quickPick(){const p=cur(),pool=fit(p).filter(d=>!p.seen.includes(d.id));if(!pool.length){p.ids=[];U.run.step='more';return}
+  const d=wpick(pool);p.seen.push(d.id);p.ids=[d.id];p.land=d.id;U.run.step='wheel'}
+function finish(){const r=U.run;r.step='end';r.redo=false;r.log=r.log||uid('h');r.at=r.at||Date.now();
+  past().slice(99).forEach(p=>put(p.id,null));
+  const picks=r.people.map((p,i)=>({who:who(p,i),name:dish(p.dish).name,from:p.eat?.name||(r.place&&p.way==='outside'?r.place.name:'')}));put(r.log,{kind:'dinner',meal:r.meal,food:r.people[0].dish,name:picks[0].name,at:r.at,people:picks.length,picks})}
+
+/* ---------- Drawing and events ---------- */
+const fitScreen=()=>{const e=document.documentElement,z=innerWidth<600?1:Math.min(1.12,innerWidth/520),h=innerHeight/z;e.style.setProperty('--z',z);e.style.setProperty('--h',h+'px');e.classList.toggle('short',h<842)};
+fitScreen();addEventListener('resize',fitScreen);
+let seen='';
+const where=()=>U.view+!!U.edit+(U.run?[U.run.i,U.run.step,cur().land,cur().ids.length,U.run.page,U.run.locating].join():'');
+const stash=()=>{try{sessionStorage.setItem(KEY+'-now',JSON.stringify(U))}catch{}};
+const viewDecide=()=>U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
+function render(){
+  const on=document.activeElement,key=app.contains(on)&&on.dataset.a?[on.dataset.a,on.dataset.v]:null,w=where();
+  app.innerHTML=({decide:viewDecide,dishes:viewDishes,past:viewPast,about:viewAbout}[U.view]||viewDecide)();
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===U.view));
+  if(seen&&w!==seen){scrollTo(0,0);app.querySelector('h1')?.focus({preventScroll:true})}
+  else if(key)[...app.querySelectorAll('[data-a]')].find(b=>b.dataset.a===key[0]&&b.dataset.v===key[1])?.focus({preventScroll:true});
+  seen=w;stash();status()}
+let toastT;const toast=(msg,undo)=>{const t=$('#toast');t.textContent=msg;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();t.hidden=true;render()};t.append(b)}t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,7000)};
+const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
+const remove=(id,msg)=>{const old=D.docs[id];put(id,null);toast(msg,()=>put(id,old))};
+
+const ACT={
+ tab(v){U.view=v;U.edit=null;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)},
+ meal(v){U.meal=v},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
+ mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
+ home(){U.run=null},
+ quick(){U.order='food';ACT.mode('solo');const r=U.run;r.quick=true;cur().cui='any';quickPick()},
+ getHow(v){U.run.get=v;U.run.step='loc';U.run.locErr=''},
+ findPc(){const r=U.run,pc=String(r.pc??loc()?.pc??'').replace(/\D/g,'');r.locErr='';
+  if(!/^\d{6}$/.test(pc)){r.locErr='Type a 6-digit postal code.';return}
+  if(!PLACES){r.locErr='The list of places is still loading. Try again in a moment.';return}
+  if(!PLACES.length){r.locErr="The list of places hasn't been downloaded yet. On GitHub, run the Update eatery data action once, then reload this page.";return}
+  const g=locate(pc);if(!g){r.locErr="That postal code wasn't found. Check it and try again.";return}
+  put('loc',{kind:'loc',pc,y:g.y,x:g.x,rough:g.rough});r.page=0;r.step='places'},
+ morePl(){const r=U.run;r.page=candidates().length>((r.page||0)+1)*4?(r.page||0)+1:0},
+ pickPlace(v){const r=U.run,z=candidates()[+v];if(!z)return;const x={...z.pl,m:Math.round(z.m)};
+  if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.step='you'}},
+ skipPlace(){cur().eat=null;advance()},
+ gfind(){const r=U.run;r.ctx='group';r.step='get'},
+ resetTaste(){remove('taste','The app will start learning again.')},
+ wipe(){const old=D.docs;D.docs={};keep();toast('Everything saved on this device was deleted.',()=>{D.docs=old;keep()})},
+ back(){const r=U.run,p=cur(),s=r.step;
+  if(s==='get'){if(r.ctx==='dish'){p.dish=null;r.step='wheel'}else if(r.ctx==='group')r.step='end';else U.run=null;return}
+  if(s==='loc'){r.step='get';return}if(s==='places'){r.step='loc';return}
+  if(s==='wheel'||s==='more'){r.step='how'}else if(s==='how')r.step='you';else if(r.redo)finish();else if(r.i){r.i--;r.step='how';cur().dish=null}
+  else if(r.order==='place'){r.place=null;r.step='places'}else U.run=null},
+ // Vegetarian, vegan and Buddhist vegetarian are one-of-three: choosing one takes the others' words out.
+ // If someone types two of them, both still filter (see readNeeds), so a typed restriction is never ignored
+ need(v){const p=cur(),was=readNeeds(p.needs).rules.some(r=>r.id===v);if(covered(p.needs).includes(v))return;
+  const out=!TYPES.includes(v)?(was?[v]:[]):was?[v,'veg']:TYPES.filter(x=>x!==v);p.needs=out.reduce(dropNeed,p.needs);
+  if(!was)p.needs=addNeed(p.needs,v);settle(p)},
+ toHow(){U.run.step='how';remember()},
+ way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){cur().cui=v},fresh(){cur().fresh=!cur().fresh},
+ toWheel(){const p=cur();remember();p.seen=[...p.out];build(p,p.cui)},
+ spin(){const p=cur(),r=U.run,n=p.ids.length,i=Math.random()*n|0,st=360/n,ids=p.ids;
+  document.querySelectorAll('[data-a=spin]').forEach(b=>{b.disabled=true;b.textContent='Spinning…'});
+  $('#wheel').style.transform=`rotate(${360*5-(i+.5)*st+(Math.random()-.5)*st*.7}deg)`;
+  setTimeout(()=>{if(U.run!==r||r.step!=='wheel'||cur()!==p||p.ids!==ids||p.land)return;p.land=ids[i];if(U.view==='decide')render();else stash()},matchMedia('(prefers-reduced-motion:reduce)').matches?300:3700);return true},
+ yes(){const r=U.run,p=cur(),d=dish(p.land);p.dish=p.land;p.eat=null;like(d,1);if(r.place)p.eat=r.place;if(r.mode==='solo'&&p.way==='outside'&&!r.place){r.ctx='dish';r.step='get'}else advance()},
+ no(){const p=cur();like(dish(p.land),-.5);if(U.run.quick){p.out.push(p.land);return quickPick()}p.out.push(p.land);p.ids=p.ids.filter(x=>x!==p.land);p.land=p.ids.length===1?p.ids[0]:null;if(!p.ids.length)U.run.step='more'},
+ other(){const p=cur();p.seen=p.seen.filter(x=>!p.ids.includes(x));U.run.step='more'},
+ swap(v){U.run.quick=false;build(cur(),v)},redo(){const p=cur();U.run.quick=false;p.out=[];p.seen=[];build(p,'any')},limits(){U.run.quick=false;U.run.step='you'},
+ uneat(){const r=U.run,p=cur();put(r.log,null);like(dish(p.dish),-.5);p.eat=null;r.log=r.at=null;p.land=p.dish;r.step='wheel';ACT.no()},
+ change(v){const r=U.run;r.i=+v;if(r.order!=='place')cur().eat=null;r.redo=true;r.step='how'},
+ copy(){const r=U.run,t=MEALS[r.meal]+'\n'+r.people.map((p,i)=>`${who(p,i)}: ${dish(p.dish).name} (${p.eat||(r.place&&p.way==='outside')?'from '+(p.eat||r.place).name:WAYS[p.way].toLowerCase()})`).join('\n');(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>toast('List copied.'),()=>toast("Copying isn't allowed here. Select the text instead."));return true},
+ new(){U.edit={kind:'food',name:'',meals:['l','d'],ways:['out','deliver'],cuisine:'',price:0,place:'',recipe:''}},edit(v){const{own:_,...f}=own().find(x=>x.id===v);if(f.has)f.has=f.has.filter(x=>x!=='ga?');U.edit=f},cancel(){U.edit=null},
+ del(v){remove(v,dish(v).name+' removed.')},forget(v){remove(v,'Removed from past meals.')},
+ emeal(v){const m=flip(U.edit.meals,v);if(m.length)U.edit.meals=m},eway(v){const f=U.edit,w=can(f,v)?f.ways.filter(x=>(x==='cook')!==(v==='cook')):[...f.ways,...(v==='cook'?['cook']:['out','deliver'])];if(w.length)f.ways=w},ecui(v){U.edit.cuisine=U.edit.cuisine===v?'':v},
+ ehas(v){U.edit.ga=true;const h=(U.edit.has||[]).filter(x=>x!=='*');if(v==='none')U.edit.has=U.edit.has?.length===0?undefined:[];else{const n=flip(h,v);U.edit.has=n.length?n:undefined}},
+ save(){const f=U.edit;f.name=f.name.trim();if(!f.name)return toast('Give the dish a name.');f.price=Math.max(0,+f.price||0);const{id,...v}=f;put(id||uid('f'),v);U.edit=null;toast(f.has?'Saved.':"Saved. Fill in what's in it so it can show for people with dietary restrictions.")}};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;$('#toast').hidden=true;if(ACT[b.dataset.a](b.dataset.v)!==true)render()});
+const showNeeds=p=>{const h=heard(p),m=$('#more');
+  for(const[id,on,off]of h.state){const b=$(`#common [data-v=${id}]`);b.setAttribute('aria-pressed',on);b.disabled=off}
+  if(m.dataset.h!==h.rest){m.innerHTML=h.rest;m.dataset.h=h.rest;m.hidden=!h.rest.trim()}
+  $('#count').innerHTML=count(p);$('#fits').textContent=[...$('#count').children].map(x=>x.textContent).join(' ')};
+// Once the person leaves the restrictions box, tidy it without redrawing the page, so a tap on Next still lands
+app.addEventListener('change',e=>{const t=e.target;if(t.id!=='p-needs')return;const p=cur();if(!p.needs.trim())p.held=[];settle(p);t.value=p.needs;showNeeds(p);stash()});
+// Group size: follows the typing while it is valid, then settles on a valid number when the person leaves the box
+app.addEventListener('change',e=>{const t=e.target;if(t.id!=='g-n')return;const v=Math.round(+t.value);
+  if(t.value&&v!==U.n){U.n=Math.min(MAXN,Math.max(2,v||2));toast(`Groups can have 2 to ${MAXN} people.`)}
+  t.value=groupN();$('#g-title').textContent='Group of '+groupN();stash()});
+app.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='g-n'){const v=+t.value;if(Number.isInteger(v)&&v>=2&&v<=MAXN){U.n=v;$('#g-title').textContent='Group of '+v}}
+  else if(t.dataset.f)U.edit[t.dataset.f]=t.value;
+  else if(t.id==='pc')U.run.pc=t.value;
+  else if(t.dataset.p){const p=cur();p[t.dataset.p]=t.value;if(t.dataset.p==='needs'){showNeeds(p)}}
+  stash()});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pc'){e.preventDefault();ACT.findPc();render()}});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(/^(decide|dishes|past|about)$/.test(v)&&v!==U.view){U.view=v;U.edit=null;render()}});
+const start=d=>{let s=d?.now;if(!s)try{s=JSON.parse(sessionStorage.getItem(KEY+'-now'))}catch{}
+  if(s?.view){U={...U,...s};if(U.run)U.run.people=U.run.people.map(person)}else if(/^#(decide|dishes|past|about)$/.test(location.hash))U.view=location.hash.slice(1);
+  if(U.run?.locating)U.run.locating=false;
+  try{render()}catch{U={...U,run:null,edit:null};render()}};
+start();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
