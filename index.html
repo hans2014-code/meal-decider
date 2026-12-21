@@ -578,7 +578,7 @@ const turn=()=>U.run.mode==='group'?`<p><b>${esc(who(cur(),U.run.i))}</b>, ${U.r
 
 const MAXN=20,groupN=()=>U.n||Math.min(MAXN,D.docs.group?.people?.length||4);
 function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
-  return `<div class="two home"><div class="col"><h1 tabindex="-1">What do you want to eat?</h1>
+  return `<div class="two home"><div class="col"><h1 tabindex="-1">${f?'What do you want to eat?':'Where do you want to eat?'}</h1>
   ${q&&f?'<button class="quick" data-a="quick"><b>Decide for me</b><span>Uses your answers from last time</span></button>':''}
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
   <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}<p class="small soft" style="margin-top:8px">${f?'Spin for a dish, then find where to get it.':'Pick a place near you, then spin for what to eat there.'}</p></fieldset>
