@@ -1,4 +1,4 @@
-# Downloads the latest hawker centre and food shop data from data.gov.sg once a month,
+# Downloads the latest hawker centre, HDB postal code and OpenStreetMap restaurant data once a month,
 # rebuilds data/places.json, and saves it to the repository if anything changed.
 name: Update eatery data
 on:

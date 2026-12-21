@@ -22,7 +22,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HAWKER, HDB = "d_4a086da0a5553be1d89383cd90d07ecd", "d_16b157c52ed637edd6ba1232e026258d"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+# The main OpenStreetMap server is often busy, so try a few public copies in turn.
+OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+]
 OSM_QUERY = """[out:json][timeout:300];
 area["ISO3166-1"="SG"][admin_level=2]->.sg;
 nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"](area.sg);
@@ -161,6 +167,22 @@ def get_json(url, data=None, tries=4):
             time.sleep(20 * (i + 1))
 
 
+def get_osm():
+    body = urllib.parse.urlencode({"data": OSM_QUERY}).encode()
+    for rnd in range(2):
+        for url in OVERPASS:
+            try:
+                j = get_json(url, data=body, tries=1)
+                if j.get("elements"):
+                    print(f"Got {len(j['elements'])} OpenStreetMap places from {url}")
+                    return j
+                print(f"{url} sent no places: {j.get('remark', '')[:200]}")
+            except Exception as e:
+                print(f"{url} failed: {e}")
+        time.sleep(60)
+    raise SystemExit("Every OpenStreetMap server was busy. Nothing was changed; try running the update again later.")
+
+
 def data_gov(dataset_id):
     for _ in range(10):
         j = get_json(f"https://api-open.data.gov.sg/v1/public/api/datasets/{dataset_id}/poll-download")
@@ -182,7 +204,7 @@ def main():
         hawker, hdb, osm = (json.loads(Path(a).read_text(encoding="utf-8")) for a in files)
     else:
         hawker, hdb = data_gov(HAWKER), data_gov(HDB)
-        osm = get_json(OVERPASS, data=urllib.parse.urlencode({"data": OSM_QUERY}).encode())
+        osm = get_osm()
     tag, places, pcs = tagger(), [], {}
 
     for f in hawker.get("features", []):
