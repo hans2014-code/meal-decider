@@ -529,10 +529,10 @@ function locate(pc){if(!PCS)return null;for(const n of[6,4,3,2]){const m=PCS.fil
   if(m.length)return{y:m.reduce((s,p)=>s+p.y,0)/m.length,x:m.reduce((s,p)=>s+p.x,0)/m.length,rough:n<6}}return null}
 const credit=()=>`<p class="small soft credit">Restaurants and food courts © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence. Hawker centres and HDB postal codes from <a href="https://data.gov.sg" target="_blank" rel="noopener">data.gov.sg</a>, under the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>${DATA_DATE?'. Downloaded '+esc(DATA_DATE):''}.</p>`;
 
-/* ---------- Learning: dishes you accept come up more often, ones you turn down less ---------- */
+/* ---------- No learning: every dish that fits is equally likely ---------- */
 const taste=()=>D.docs.taste?.s||{};
-const like=(d,n)=>{if(U.run?.mode!=='solo')return;const s={...taste()},k=d.name.toLowerCase();s[k]=Math.max(-3,Math.min(5,(s[k]||0)+n));put('taste',{kind:'taste',s})};
-const weight=d=>Math.exp(.5*(taste()[d.name.toLowerCase()]||0));
+const like=()=>{};
+const weight=()=>1;
 function wpick(pool){let t=pool.reduce((s,d)=>s+weight(d),0)*Math.random();for(const d of pool){t-=weight(d);if(t<=0)return d}return pool[pool.length-1]}
 
 const ofKind=k=>Object.entries(D.docs).filter(([,v])=>v.kind===k).map(([id,v])=>({...v,id}));
@@ -622,7 +622,7 @@ function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=
 const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="small">${p.way==='cook'?'Check your ingredients first':'Recipes vary, so check with the stall first'}: ${esc(l.join(', '))}.</p>`:''};
 function viewWheel(){const p=cur();
   if(p.land){const d=dish(p.land),last=p.ids.length===1&&!U.run.quick;
-    return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, take it off the wheel'}</button></div>${U.run.quick?'<p class="small soft">Picked from your answers last time. Dishes you choose often come up more.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
+    return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, take it off the wheel'}</button></div>${U.run.quick?'<p class="small soft">Picked at random from the dishes that fit your answers last time.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
   return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<details class="onwheel"><summary>${p.ids.length} ${p.ids.length===1?'dish':'dishes'} on the wheel${p.ids.length>24?'. See them all':''}</summary><p class="small">${p.ids.map(i=>esc(dish(i).name)).sort().join(', ')}</p></details><div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
 
 function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
@@ -712,7 +712,7 @@ function viewAbout(){return `<div class="col" style="gap:22px"><h1 tabindex="-1"
   <h2>Check before you eat</h2><p>What each dish contains is a general estimate, not a guarantee. If you have an allergy, or need food to be halal-certified, check with the stall.</p>
   <p class="small soft">Meal decider is an independent project and isn't connected to or endorsed by any government agency.</p>${credit()}</div>`}
 function viewPast(){const t=Object.keys(taste()).length,p=past();
-  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${t?`<p class="note">The app has learned from ${t} ${t===1?'dish':'dishes'} you chose or turned down, so the ones you like come up more often. <button class="plain" data-a="resetTaste">Start fresh</button></p>`:''}${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Once you settle on a meal it shows up here, so the app can avoid repeating it too soon.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
+  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Once you settle on a meal it shows up here, so the app can avoid repeating it too soon.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
 
 /* ---------- Moving through the steps ---------- */
 function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=c;p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
