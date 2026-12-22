@@ -7,6 +7,7 @@ It's a plain website with no server: open `index.html`, or visit the GitHub Page
 ## Data
 
 - **Hawker centres**: National Environment Agency, [data.gov.sg](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view)
+- **Hawker centre closure dates** (cleaning and repairs): National Environment Agency, [data.gov.sg](https://data.gov.sg/datasets/d_bda4baa634dd1cc7a6c7cad5f19e2d68/view)
 - **Postal codes of HDB blocks**: Housing & Development Board, [data.gov.sg](https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view)
 - **Restaurants, food courts, coffee shops and cafes**: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 

@@ -193,16 +193,67 @@ def data_gov(dataset_id):
     raise SystemExit(f"data.gov.sg did not give a download link for {dataset_id}: {j}")
 
 
+CLOSURES = "https://data.gov.sg/api/action/datastore_search?resource_id=d_bda4baa634dd1cc7a6c7cad5f19e2d68&limit=500"
+
+
+def closure_rows():
+    # NEA's cleaning and repair dates for each hawker centre. If this fails, the places are still saved, just without closure dates
+    try:
+        return get_json(CLOSURES, tries=3)["result"]["records"]
+    except Exception as e:
+        print(f"Could not get hawker closure dates, so they are left out this time: {e}")
+        return []
+
+
+def add_closures(places, rows):
+    """Gives each hawker centre its coming closures as [start, end] dates (YYYY-MM-DD), matched by location."""
+    def day(v):
+        m = re.fullmatch(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*", str(v or ""))
+        try:
+            return datetime.date(int(m[3]), int(m[2]), int(m[1])) if m else None
+        except ValueError:
+            return None
+    today, n = datetime.date.today(), 0
+    hawkers = [x for x in places if x[1] == "h"]
+    for x in hawkers:
+        del x[8:]
+    for r in rows:
+        try:
+            pt = (float(r.get("latitude_hc")), float(r.get("longitude_hc")))
+        except (TypeError, ValueError):
+            continue
+        near = min(hawkers, key=lambda x: dist(pt, (x[2], x[3])), default=None)
+        if not near or dist(pt, (near[2], near[3])) > 150:
+            continue
+        spans = []
+        for a, b in [(f"q{i}_cleaningstartdate", f"q{i}_cleaningenddate") for i in "1234"] + [("other_works_startdate", "other_works_enddate")]:
+            d1, d2 = day(r.get(a)), day(r.get(b))
+            if d1 and d2 and d1 <= d2 and d2 >= today - datetime.timedelta(days=1):
+                spans.append([d1.isoformat(), d2.isoformat()])
+        if spans:
+            near[8:] = [sorted(spans)]
+            n += 1
+    print(f"Closure dates added for {n} hawker centres")
+
+
 def dist(a, b):
     dy, dx = math.radians(b[0] - a[0]), math.radians(b[1] - a[1]) * math.cos(math.radians(a[0]))
     return 6371e3 * math.hypot(dx, dy)
 
 
 def main():
-    files = [a for a in sys.argv[1:] if a != "--test"]
-    if len(files) == 3:
-        hawker, hdb, osm = (json.loads(Path(a).read_text(encoding="utf-8")) for a in files)
+    files = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--closures-only" in sys.argv:  # refresh only the closure dates in the existing file
+        path = ROOT / "data" / "places.json"
+        out = json.loads(path.read_text(encoding="utf-8"))
+        add_closures(out["places"], json.loads(Path(files[0]).read_text(encoding="utf-8"))["result"]["records"] if files else closure_rows())
+        path.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        return
+    if len(files) >= 3:
+        hawker, hdb, osm = (json.loads(Path(a).read_text(encoding="utf-8")) for a in files[:3])
+        closures = json.loads(Path(files[3]).read_text(encoding="utf-8"))["result"]["records"] if len(files) > 3 else []
     else:
+        closures = closure_rows()
         hawker, hdb = data_gov(HAWKER), data_gov(HDB)
         osm = get_osm()
     tag, places, pcs = tagger(), [], {}
@@ -252,9 +303,10 @@ def main():
             addr += f" #{t['addr:unit']}"
         places.append([name, kind, pt[0], pt[1], addr, pc if re.fullmatch(r"\d{6}", pc) else "", tags, 0])
 
+    add_closures(places, closures)
     out = {
         "updated": datetime.date.today().strftime("%d %b %Y"),
-        "licence": "Contains OpenStreetMap data (c) OpenStreetMap contributors, available under the Open Database Licence: https://opendatacommons.org/licenses/odbl/ . Also contains information from Hawker Centres and HDB Existing Building, data.gov.sg, under the Singapore Open Data Licence v1.0: https://data.gov.sg/open-data-licence",
+        "licence": "Contains OpenStreetMap data (c) OpenStreetMap contributors, available under the Open Database Licence: https://opendatacommons.org/licenses/odbl/ . Also contains information from Hawker Centres, Dates of Hawker Centres Closure and HDB Existing Building, data.gov.sg, under the Singapore Open Data Licence v1.0: https://data.gov.sg/open-data-licence",
         "places": places,
         "pcs": [[k, v[0], v[1]] for k, v in sorted(pcs.items()) if re.fullmatch(r"\d{6}", k)],
     }
