@@ -622,6 +622,13 @@ function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).le
   ${u?`<p class="small soft">${u} of your own dishes ${u===1?'is':'are'} left out because you haven't said what's in ${u===1?'it':'them'}. You can fill that in under My dishes.</p>`:''}</div>
   ${stage(plate(`<b>${n}</b><span>${text}</span>`))}<div class="dock"><span id="fits">${n} ${text}</span><button class="go" data-a="toWheel" ${n?'':'disabled'}>Go to the wheel</button><div class="row">${back}${quit}</div></div></div>`}
 
+// One stall can be closed while the rest of the hawker centre or coffee shop is open, so offer another dish at the same place first
+function viewShut(){const p=cur(),x=p.eat,d=dish(p.dish),n=hereToo(p).length;
+  return `<div class="mid"><h1 tabindex="-1">Stall closed or sold out?</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}
+  <p>Stalls take rest days, so this happens. The other stalls at ${esc(x.name)} are probably open.</p>
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)"><button data-a="dishHere" ${n?'':'disabled'}><b>Pick another dish here</b><span>${n?`${n} other ${n===1?'dish':'dishes'} that ${esc(x.name)} probably sells.`:'Nothing else here fits your choices.'}</span></button>
+  <button data-a="placeShut"><b>Find ${esc(d.name.toLowerCase())} somewhere else</b><span>Shows the next closest places.</span></button></div>
+  <div class="row"><button class="plain" data-a="notShut">Back</button></div></div>`}
 function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=[...l.rules.map(x=>x.label),...l.unknown.map(cap)];
   return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b>${esc(r.place.name)}</b>`,1))}
   <p>${esc(r.place.name)} probably doesn't sell anything that fits${names.length?': '+esc(names.join(', ')):' your restrictions'}. It's best to choose another eatery.</p>
@@ -653,6 +660,7 @@ function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
 const nearby=()=>U.run.get==='dabao'||!!U.run.near;
 // What a person could eat at a place, going only by their dietary restrictions
 const eatable=p=>{const{codes}=needsOf(p),m=U.run.meal;return dishes().filter(d=>d.meals.includes(m)&&can(d,'outside')&&safe(d,codes))};
+const hereToo=p=>{const x=p.eat,codes=needsOf(p).codes,m=U.run.meal;return x?dishes().filter(d=>d.id!==p.dish&&!p.out.includes(d.id)&&d.meals.includes(m)&&can(d,'outside')&&!(p.budget&&cost(d,'outside')>p.budget)&&safe(d,codes)&&sells(x,d)):[]};
 const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d))};
 const openFirst=l=>[...l.filter(z=>!shutNow(z.pl)),...l.filter(z=>shutNow(z.pl))];
 function candidates(){return openFirst(candidates0())}
@@ -688,10 +696,10 @@ const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
-    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat?'<div class="row"><button data-a="placeShut">It\'s closed or sold out</button></div>':''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
+    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat?`<div class="row"><button data-a="stallShut">${p.eat.k==='f'?"It's closed or sold out":'The stall is closed or sold out'}</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
   const g=groupDishes().length,x=r.place;
   return `<div class="mid" style="max-width:none"><h1 tabindex="-1">Here's what everyone is having</h1><p>${MEALS[r.meal]} for ${r.people.length}</p>
-  ${x?placeInfo(x,r.get!=='order')+'<div class="row"><button data-a="placeShut">It\'s closed or sold out</button></div>':g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
+  ${x?placeInfo(x,r.get!=='order')+`<div class="row"><button data-a="placeShut">The whole place is closed</button></div><p class="small soft">If just one stall is closed or sold out, tap Change under that person to pick another dish from this place.</p>`:g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
 
 const SLICE=[['#c9281a','#fff'],['#fffdf7','#2b1030'],['#2b1030','#fff'],['#f29a1f','#2b1030']];
 function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.PI/180;return(200+r*Math.cos(t)).toFixed(1)+' '+(200+r*Math.sin(t)).toFixed(1)};
@@ -794,7 +802,7 @@ fitScreen();addEventListener('resize',fitScreen);
 let seen='';
 const where=()=>U.view+!!U.edit+(R&&!U.run?R.step+!!R.final:'')+(U.run?[U.run.i,U.run.step,cur().land,cur().ids.length,U.run.page,U.run.locating].join():'');
 const stash=()=>{try{sessionStorage.setItem(KEY+'-now',JSON.stringify(U))}catch{}};
-const viewDecide=()=>!U.run&&R?viewRoom():U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,none:viewNone,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
+const viewDecide=()=>!U.run&&R?viewRoom():U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,none:viewNone,shut:viewShut,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
 function render(){
   const on=document.activeElement,key=app.contains(on)&&on.dataset.a?[on.dataset.a,on.dataset.v]:null,w=where();
   app.innerHTML=({decide:viewDecide,dishes:viewDishes,past:viewPast,about:viewAbout}[U.view]||viewDecide)();
@@ -850,8 +858,10 @@ const ACT={
   const out=!TYPES.includes(v)?(was?[v]:[]):was?[v,'veg']:TYPES.filter(x=>x!==v);p.needs=out.reduce(dropNeed,p.needs);
   if(!was)p.needs=addNeed(p.needs,v);settle(p)},
  toHow(){const r=U.run;remember();const p=cur();if(r.place&&!placeOk(p)){r.step='none';return}if(r.place&&!fit(p).some(d=>inCui(d,p.cui)))p.cui='any';r.step='how'},
- placeShut(){const r=U.run,solo=r.mode==='solo'&&r.ctx==='dish',x=solo?cur().eat:r.place;if(!x)return;r.gone=[...(r.gone||[]),x.name+x.y];put(r.log,null);r.log=r.at=null;r.page=0;
-  if(r.ctx==='place')return ACT.otherPlace();if(solo)cur().eat=null;else r.place=null;r.step='places'},
+ stallShut(){const r=U.run;if(cur().eat.k==='f')return ACT.placeShut();r.step='shut'},notShut(){U.run.step='end'},
+ dishHere(){const r=U.run,p=cur();put(r.log,null);r.log=r.at=null;r.place=p.eat;r.quick=false;p.out.push(p.dish);p.dish=null;p.eat=null;p.seen=[...p.out];build(p,'any')},
+ placeShut(){const r=U.run,solo=r.mode==='solo'&&r.order!=='place',x=solo?cur().eat||r.place:r.place;if(!x)return;if(solo){r.place=null;r.ctx='dish'}r.gone=[...(r.gone||[]),x.name+x.y];put(r.log,null);r.log=r.at=null;r.page=0;
+  if(r.order==='place')return ACT.otherPlace();if(solo)cur().eat=null;else r.place=null;r.step='places'},
  otherPlace(){const r=U.run;r.place=null;r.people.forEach(p=>{p.dish=p.land=p.eat=null;p.ids=[];p.seen=[];p.out=[]});r.i=0;r.page=0;r.step='places'},
  toOrder(){const r=U.run;r.get='order';r.near=true;r.page=0},toNear(){U.run.near=true;U.run.page=0},toFar(){U.run.near=false;U.run.page=0},toDabao(){const r=U.run;r.get='dabao';r.near=false;r.page=0},
  way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){cur().cui=v},fresh(){cur().fresh=!cur().fresh},
