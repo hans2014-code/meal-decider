@@ -86,7 +86,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Choices used across the app ---------- */
 const MEALS={b:'Breakfast',l:'Lunch',d:'Dinner'};
-const GET={dabao:['Dabao','Go there and take it away.','out'],order:['Order in','Get it delivered to you.','deliver']};
+const GET={dabao:['Dabao','Walk there and take it away, within 1 km.','out'],order:['Order in','Get it delivered, from places 1 to 4 km away.','deliver']};
 const WAYS={cook:'Cook it',outside:'Outside food'};
 // Dishes store out, deliver and cook; people choose between cooking and outside food
 const can=(d,w)=>w==='cook'?d.ways.includes('cook'):d.ways.some(x=>x!=='cook');
@@ -520,6 +520,7 @@ const why=(pl,d)=>pl.k==='h'?'Most hawker centres have a stall for this. Check t
   :pl.tags.includes(d.name)?`Its name mentions ${d.name.toLowerCase()}.`:`Its name suggests ${d.cuisine} food.`;
 const dist=(a,b)=>{const r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r*Math.cos((a.y+b.y)/2*r);return 6371e3*Math.hypot(dx,dy)};
 const walk=m=>Math.max(1,Math.round(m*1.3/80)); // streets aren't straight lines, so add 30%, at 80 m a minute
+const WALK=1000,FAR=4000; // dabao: up to 1 km (walking distance). Order in: 1 to 4 km, unless the person asks for the walking-distance places
 const far=(m,t)=>t?`About ${walk(m)} min walk`:m<1000?`About ${Math.max(50,Math.round(m/50)*50)} m away`:`About ${(m/1000).toFixed(1)} km away`;
 const loc=()=>D.docs.loc||null;
 // Postal codes are placed on this device only, from HDB's list of blocks and the places' own postal codes.
@@ -609,10 +610,15 @@ function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).le
   <fieldset class="grow"><legend>What's the most you'd spend?</legend>${tiles('budget',BUDGETS,[p.budget],'five')}</fieldset>
   <fieldset class="grow" style="flex-grow:4"><legend>Which cuisine do you feel like?</legend>${tiles('cui',[['any','Any cuisine'],...cuisines(list).filter(([k,,c])=>c||!U.run.place||p.cui===k).map(([k,t,c])=>[k,t,!c&&p.cui!==k])],[p.cui],'flow')}</fieldset>
   ${hasVariety()?`<fieldset><legend>Variety</legend><button data-a="fresh" aria-pressed="${p.fresh}">Skip what I ate in the last 3 days</button></fieldset>`:''}
-  ${n?'':'<p class="note">Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.</p>'}
+  ${n?'':U.run.place?'<p class="note">Nothing here fits yet. Try a higher budget or another cuisine, or choose another eatery.</p><div class="row"><button data-a="otherPlace">Choose another eatery</button></div>':'<p class="note">Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.</p>'}
   ${u?`<p class="small soft">${u} of your own dishes ${u===1?'is':'are'} left out because you haven't said what's in ${u===1?'it':'them'}. You can fill that in under My dishes.</p>`:''}</div>
   ${stage(plate(`<b>${n}</b><span>${text}</span>`))}<div class="dock"><span id="fits">${n} ${text}</span><button class="go" data-a="toWheel" ${n?'':'disabled'}>Go to the wheel</button><div class="row">${back}${quit}</div></div></div>`}
 
+function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=[...l.rules.map(x=>x.label),...l.unknown.map(cap)];
+  return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b>${esc(r.place.name)}</b>`,1))}
+  <p>${esc(r.place.name)} probably doesn't sell anything that fits${names.length?': '+esc(names.join(', ')):' your restrictions'}. It's best to choose another eatery.</p>
+  ${g?'<p class="small soft">The list will only show places that have something for everyone who has answered so far. Anyone who already chose a dish will choose again at the new place.</p>':''}
+  <div class="row"><button class="go" data-a="otherPlace">Choose another eatery</button><button data-a="limits">Change my restrictions</button></div>${quit}</div>`}
 const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="small">${p.way==='cook'?'Check your ingredients first':'Recipes vary, so check with the stall first'}: ${esc(l.join(', '))}.</p>`:''};
 function viewWheel(){const p=cur();
   if(p.land){const d=dish(p.land),last=p.ids.length===1&&!U.run.quick;
@@ -628,7 +634,7 @@ function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),
 // U.run.ctx says what the places are for: 'dish' (one person's chosen dish), 'group' (everyone's dishes) or 'place' (choosing the place first)
 function viewGet(){const r=U.run,c=r.ctx,d=c==='dish'?dish(cur().dish):null;
   return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">${c==='group'?'How will everyone get it?':c==='place'?'How do you want to eat?':'How will you get it?'}</h1>${d?`<p><b>${esc(d.name)}</b></p>`:''}
-  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='dabao'&&c==='place'?'Go there to eat or take away.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='dabao'&&c==='place'?'Walk there to eat or take away, within 1 km.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
   ${c==='dish'?`<div class="row"><button class="plain" data-a="skipPlace">Skip, I'll sort it out myself</button></div>`:''}<div class="row">${back}${quit}</div></div>`}
 function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
   return `<div class="two ask"><div class="col">${r.ctx==='dish'?turn():''}<h1 tabindex="-1">Where are you?</h1>
@@ -636,27 +642,32 @@ function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
   ${r.locErr?`<p class="note" role="alert">${esc(r.locErr)}</p>`:''}</div>
   ${stage(plate(`<b>${r.ctx==='dish'?esc(dish(cur().dish).name):'Nearby'}</b>`,1))}<div class="dock"><button class="go" data-a="findPc" ${busy?'disabled':''}>${busy?'Looking it up…':'Find places'}</button><div class="row">${back}${quit}</div></div></div>`}
 // Places for this step, closest first. A group's places are ranked by how many people's dishes they have
-function candidates(){const r=U.run,l=loc(),t=r.get==='dabao';if(!l||!PLACES)return[];
-  let list=PLACES.map(pl=>({pl,m:dist(l,pl)}));if(!t)list=list.filter(z=>z.m<=3000);
+const nearby=()=>U.run.get==='dabao'||!!U.run.near;
+// What a person could eat at a place, going only by their dietary restrictions
+const eatable=p=>{const{codes}=needsOf(p),m=U.run.meal;return dishes().filter(d=>d.meals.includes(m)&&can(d,'outside')&&safe(d,codes))};
+const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d))};
+function candidates(){const r=U.run,l=loc(),nr=nearby();if(!l||!PLACES)return[];
+  let list=PLACES.map(pl=>({pl,m:dist(l,pl)})).filter(z=>nr?z.m<=WALK:z.m>WALK&&z.m<=FAR);
   if(r.ctx==='dish'){const d=dish(cur().dish);return list.filter(z=>sells(z.pl,d)).sort((a,b)=>a.m-b.m)}
   if(r.ctx==='group'){const ds=r.people.filter(p=>p.way==='outside'&&p.dish).map(p=>dish(p.dish));
-    list=list.map(z=>({...z,has:ds.filter(d=>sells(z.pl,d))})).filter(z=>z.has.length);if(t&&list.some(z=>z.m<=2500))list=list.filter(z=>z.m<=2500);
-    return list.sort((a,b)=>b.has.length-a.has.length||a.m-b.m)}
-  const ok=dishes().filter(d=>d.meals.includes(r.meal));return list.filter(z=>ok.some(d=>sells(z.pl,d))).sort((a,b)=>a.m-b.m)}
+    return list.map(z=>({...z,has:ds.filter(d=>sells(z.pl,d))})).filter(z=>z.has.length).sort((a,b)=>b.has.length-a.has.length||a.m-b.m)}
+  const sets=r.people.map(eatable);return list.filter(z=>sets.every(ds=>ds.some(d=>sells(z.pl,d)))).sort((a,b)=>a.m-b.m)}
 const groupDishes=()=>U.run.people.filter(p=>p.way==='outside'&&p.dish);
-function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',c=r.ctx,d=c==='dish'?dish(cur().dish):null,n=r.page||0,page=list.slice(n*4,n*4+4),all=groupDishes().length;
+function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',nr=nearby(),c=r.ctx,d=c==='dish'?dish(cur().dish):null,n=r.page||0,page=list.slice(n*4,n*4+4),all=groupDishes().length;
   const label=c==='group'?'Choose this place':c==='place'?'Eat from here':t?'Get it here':'Order from here';
-  const title=c==='dish'?(t?`Where to dabao ${esc(d.name)}`:`Order ${esc(d.name)} from`):c==='group'?'One place for everyone':t?'Places near you':'Places that can deliver to you';
+  const title=c==='dish'?(t?`Where to dabao ${esc(d.name)}`:`Order ${esc(d.name)} from`):c==='group'?'One place for everyone':t?'Places near you':nr?'Order in from nearby':'Places that can deliver to you';
+  const canD=!d||d.ways.includes('out'),canO=!d||d.ways.includes('deliver');
+  const sw=`<div class="row" style="justify-content:center">${t?(canO?'<button data-a="toOrder">Order in from these places instead</button>':''):(nr?'<button data-a="toFar">Show places 1 to 4 km away</button>':'<button data-a="toNear">Order in from walking-distance places</button>')+(canD?'<button data-a="toDabao">Dabao instead</button>':'')}</div>`;
   const foot=`<div class="row" style="justify-content:center">${c==='dish'?'<button class="plain" data-a="skipPlace">Skip, I\'ll decide myself</button>':''}${back}${quit}</div>${credit()}`;
   if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
-  if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${t?'near you':'within 3 km'}.`:'No places turned up near that postal code.'} ${t?'':'Try Dabao, which looks further away.'}</p>${foot}</div>`;
+  if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}.`:`No places turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}${c==='place'&&r.people.some(p=>p.needs.trim())?' that fit the dietary restrictions':''}.`}</p>${sw}${foot}</div>`;
   const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
-  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,t)}</b>${reason(z)?' · '+esc(reason(z)):''}</p><div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
+  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${reason(z)?' · '+esc(reason(z)):''}</p><div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
   return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
-  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'':'All within 3 km, so most should deliver to you. Check in the delivery app. '}Places come from public records and may have closed, so check opening hours before you go.</p>
+  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within about 1 km, so you can walk there. ':nr?'All within walking distance. Check in the delivery app that they deliver. ':'All 1 to 4 km away, so most should deliver to you. Check in the delivery app. '}Places come from public records and may have closed, so check opening hours before you go.</p>
   <ul class="list places">${page.map((z,j)=>card(z,n*4+j)).join('')}</ul>${earlier}
-  <div class="row" style="justify-content:center"><button data-a="morePl">${list.length>(n+1)*4?'Show the next closest':'Start again from the closest'}</button></div>${foot}</div>`}
+  <div class="row" style="justify-content:center"><button data-a="morePl">${list.length>(n+1)*4?'Show the next closest':'Start again from the closest'}</button></div>${sw}${foot}</div>`}
 
 // Only a home-cooked dish with no saved recipe gets a link
 function links(d,p){if(p.way!=='cook'||d.recipe)return '';
@@ -720,7 +731,7 @@ fitScreen();addEventListener('resize',fitScreen);
 let seen='';
 const where=()=>U.view+!!U.edit+(U.run?[U.run.i,U.run.step,cur().land,cur().ids.length,U.run.page,U.run.locating].join():'');
 const stash=()=>{try{sessionStorage.setItem(KEY+'-now',JSON.stringify(U))}catch{}};
-const viewDecide=()=>U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
+const viewDecide=()=>U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,none:viewNone,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
 function render(){
   const on=document.activeElement,key=app.contains(on)&&on.dataset.a?[on.dataset.a,on.dataset.v]:null,w=where();
   app.innerHTML=({decide:viewDecide,dishes:viewDishes,past:viewPast,about:viewAbout}[U.view]||viewDecide)();
@@ -738,7 +749,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
  quick(){U.order='food';ACT.mode('solo');const r=U.run;r.quick=true;cur().cui='any';quickPick()},
- getHow(v){U.run.get=v;U.run.step='loc';U.run.locErr=''},
+ getHow(v){U.run.get=v;U.run.near=false;U.run.step='loc';U.run.locErr=''},
  findPc(){const r=U.run,pc=String(r.pc??loc()?.pc??'').replace(/\D/g,'');r.locErr='';
   if(!/^\d{6}$/.test(pc)){r.locErr='Type a 6-digit postal code.';return}
   if(!PLACES){r.locErr='The list of places is still loading. Try again in a moment.';return}
@@ -747,7 +758,7 @@ const ACT={
   put('loc',{kind:'loc',pc,y:g.y,x:g.x,rough:g.rough});r.page=0;r.step='places'},
  morePl(){const r=U.run;r.page=candidates().length>((r.page||0)+1)*4?(r.page||0)+1:0},
  pickPlace(v){const r=U.run,z=candidates()[+v];if(!z)return;const x={...z.pl,m:Math.round(z.m)};
-  if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.step='you'}},
+  if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.people.forEach(p=>p.way='outside');r.step='you'}},
  skipPlace(){cur().eat=null;advance()},
  gfind(){const r=U.run;r.ctx='group';r.step='get'},
  resetTaste(){remove('taste','The app will start learning again.')},
@@ -762,7 +773,9 @@ const ACT={
  need(v){const p=cur(),was=readNeeds(p.needs).rules.some(r=>r.id===v);if(covered(p.needs).includes(v))return;
   const out=!TYPES.includes(v)?(was?[v]:[]):was?[v,'veg']:TYPES.filter(x=>x!==v);p.needs=out.reduce(dropNeed,p.needs);
   if(!was)p.needs=addNeed(p.needs,v);settle(p)},
- toHow(){U.run.step='how';remember()},
+ toHow(){const r=U.run;remember();const p=cur();if(r.place&&!placeOk(p)){r.step='none';return}if(r.place&&!fit(p).some(d=>inCui(d,p.cui)))p.cui='any';r.step='how'},
+ otherPlace(){const r=U.run;r.place=null;r.people.forEach(p=>{p.dish=p.land=p.eat=null;p.ids=[];p.seen=[];p.out=[]});r.i=0;r.page=0;r.step='places'},
+ toOrder(){const r=U.run;r.get='order';r.near=true;r.page=0},toNear(){U.run.near=true;U.run.page=0},toFar(){U.run.near=false;U.run.page=0},toDabao(){const r=U.run;r.get='dabao';r.near=false;r.page=0},
  way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){cur().cui=v},fresh(){cur().fresh=!cur().fresh},
  toWheel(){const p=cur();remember();p.seen=[...p.out];build(p,p.cui)},
  spin(){const p=cur(),r=U.run,n=p.ids.length,i=Math.random()*n|0,st=360/n,ids=p.ids;
