@@ -545,7 +545,7 @@ const ofKind=k=>Object.entries(D.docs).filter(([,v])=>v.kind===k).map(([id,v])=>
 // Dishes saved by the first version have no meals, cuisine or contents: borrow them from the built-in dish of the same name
 const own=()=>ofKind('food').map(f=>{const b=byName[f.name.toLowerCase()];return{place:'',recipe:'',...f,own:true,meals:f.meals||b?.meals||['l','d'],cuisine:f.cuisine??b?.cuisine??'',has:f.has?(f.ga||f.has.includes('ga')?f.has:[...f.has,'ga?']):b?.has}}).sort((a,b)=>a.name.localeCompare(b.name));
 const dishes=()=>{const mine=own(),names=new Set(mine.map(f=>f.name.toLowerCase()));return[...mine,...BUILTIN.filter(d=>!names.has(d.name.toLowerCase()))]};
-const dish=id=>own().find(f=>f.id===id)||BUILTIN.find(d=>d.id===id)||{id,name:'Removed dish',cuisine:'',meals:[],ways:['out'],price:0,has:[],place:'',recipe:''};
+const dish=id=>own().find(f=>f.id===id)||BUILTIN.find(d=>d.id===id)||ROOMX.find(d=>d.id===id)||{id,name:'Removed dish',cuisine:'',meals:[],ways:['out'],price:0,has:[],place:'',recipe:''};
 const past=()=>ofKind('dinner').sort((a,b)=>b.at-a.at);
 const OLD={halal:['pk','al'],veg:[...MEAT,'fi','sh'],vegan:[...MEAT,'fi','sh','eg','da'],nopork:['pk'],nobeef:['bf'],nosea:['fi','sh'],nonut:['nu'],nodairy:['da'],nogluten:['gl'],noegg:['eg']};
 const OLDNAME={halal:'halal',veg:'vegetarian',vegan:'vegan',nopork:'no pork',nobeef:'no beef',nosea:'no seafood',nonut:'no nuts',nodairy:'no dairy',nogluten:'no gluten',noegg:'no egg'};
@@ -572,6 +572,7 @@ const facts=(d,p)=>[p?WAYS[p.way]:Object.keys(WAYS).filter(w=>can(d,w)).map((w,i
 /* ---------- Screens ---------- */
 // U is everything on screen that isn't saved yet. run: {mode, meal, people, i (whose turn), step, redo, log}
 const hour=new Date().getHours();
+let R=null,NET=null,ROOMX=[]; // a room for deciding on separate phones: R is what's shown, NET the live connection, ROOMX dishes only another phone has
 let U={view:'decide',meal:hour<11?'b':hour<16?'l':'d',n:0,run:null,edit:null};
 const cur=()=>U.run.people[U.run.i];
 const mealName=()=>MEALS[U.run?U.run.meal:U.meal].toLowerCase();
@@ -590,7 +591,8 @@ function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}<p class="small soft" style="margin-top:8px">${f?'Spin for a dish, then find where to get it.':'Pick a place near you, then spin for what to eat there.'}</p></fieldset>
   <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Individual</b><span>Spin the wheel for yourself.</span></button>
   <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>${f?'Everyone takes a turn, then you can find one place that has everyone\'s food.':'Choose one place together, then everyone spins for their own dish.'}</span></button></div></fieldset>
-  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people are in your group?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div></div>
+  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people are in your group?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
+  <div class="row"><button class="plain" data-a="roomOpen">Or let everyone choose on their own phone</button></div></div>
   ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
 
 const COMMON=['halal','veg','vegan','bud','bf','pk','sea','nu','eg','da'];
@@ -655,7 +657,7 @@ const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d
 const openFirst=l=>[...l.filter(z=>!shutNow(z.pl)),...l.filter(z=>shutNow(z.pl))];
 function candidates(){return openFirst(candidates0())}
 function candidates0(){const r=U.run,l=loc(),nr=nearby();if(!l||!PLACES)return[];
-  let list=PLACES.map(pl=>({pl,m:dist(l,pl)})).filter(z=>nr?z.m<=WALK:z.m>WALK&&z.m<=FAR);
+  let list=PLACES.filter(pl=>!(r.gone||[]).includes(pl.name+pl.y)).map(pl=>({pl,m:dist(l,pl)})).filter(z=>nr?z.m<=WALK:z.m>WALK&&z.m<=FAR);
   if(r.ctx==='dish'){const d=dish(cur().dish);return list.filter(z=>sells(z.pl,d)).sort((a,b)=>a.m-b.m)}
   if(r.ctx==='group'){const ds=r.people.filter(p=>p.way==='outside'&&p.dish).map(p=>dish(p.dish));
     return list.map(z=>({...z,has:ds.filter(d=>sells(z.pl,d))})).filter(z=>z.has.length).sort((a,b)=>b.has.length-a.has.length||a.m-b.m)}
@@ -686,10 +688,10 @@ const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
-    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
+    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat?'<div class="row"><button data-a="placeShut">It\'s closed or sold out</button></div>':''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
   const g=groupDishes().length,x=r.place;
   return `<div class="mid" style="max-width:none"><h1 tabindex="-1">Here's what everyone is having</h1><p>${MEALS[r.meal]} for ${r.people.length}</p>
-  ${x?placeInfo(x,r.get!=='order'):g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
+  ${x?placeInfo(x,r.get!=='order')+'<div class="row"><button data-a="placeShut">It\'s closed or sold out</button></div>':g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
 
 const SLICE=[['#c9281a','#fff'],['#fffdf7','#2b1030'],['#2b1030','#fff'],['#f29a1f','#2b1030']];
 function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.PI/180;return(200+r*Math.cos(t)).toFixed(1)+' '+(200+r*Math.sin(t)).toFixed(1)};
@@ -713,7 +715,7 @@ function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c
 
 function viewAbout(){return `<div class="col" style="gap:22px"><h1 tabindex="-1">About Meal decider</h1>
   <p>Can't decide what to eat? Spin for a dish that fits your diet, budget and cuisine, then find places near you that probably sell it. Or start with a place and spin for what to eat there.</p>
-  <h2>Your information stays on this device</h2><p>Your dietary restrictions, dishes, past meals and postal code are saved only in this browser. There's no account and no server, and your postal code is looked up on this device without being sent anywhere.</p>
+  <h2>Your information stays on this device</h2><p>Your dietary restrictions, dishes, past meals and postal code are saved only in this browser. There's no account and no server, and your postal code is looked up on this device without being sent anywhere. The one exception is a room for choosing on separate phones: the names and picks typed there go straight to the other phones in the room, and a free service called PeerJS helps the phones find each other.</p>
   <button data-a="wipe" style="justify-self:start">Delete everything saved on this device</button>
   <h2>Where the eateries come from</h2><p>Hawker centres and their cleaning closure dates come from the National Environment Agency and postal codes from HDB, both on data.gov.sg. Restaurants, food courts and coffee shops come from OpenStreetMap, the map anyone can edit. The list is refreshed every month${DATA_DATE?`, most recently on ${esc(DATA_DATE)}`:''}. Nobody publishes menus, so the app guesses what a place sells: hawker centres and food courts are assumed to sell the usual local dishes, and other places only what their name or listed cuisine suggests. Some places may have closed, and some won't be listed.</p>
   <p>The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
@@ -731,15 +733,68 @@ function quickPick(){const p=cur(),pool=fit(p).filter(d=>!p.seen.includes(d.id))
   const d=wpick(pool);p.seen.push(d.id);p.ids=[d.id];p.land=d.id;U.run.step='wheel'}
 function finish(){const r=U.run;r.step='end';r.redo=false;r.log=r.log||uid('h');r.at=r.at||Date.now();
   past().slice(99).forEach(p=>put(p.id,null));
-  const picks=r.people.map((p,i)=>({who:who(p,i),name:dish(p.dish).name,from:p.eat?.name||(r.place&&p.way==='outside'?r.place.name:'')}));put(r.log,{kind:'dinner',meal:r.meal,food:r.people[0].dish,name:picks[0].name,at:r.at,people:picks.length,picks})}
+  const picks=r.people.map((p,i)=>({who:who(p,i),name:dish(p.dish).name,from:p.eat?.name||(r.place&&p.way==='outside'?r.place.name:'')}));put(r.log,{kind:'dinner',meal:r.meal,food:r.people[0].dish,name:picks[0].name,at:r.at,people:picks.length,picks});
+  if(r.roomHost&&R?.role==='host'){R.final={picks:picks.map(({who,name})=>({who,name})),place:r.place?{name:r.place.name,addr:r.place.addr||'',order:r.get==='order'}:null};roomSend()}}
+
+/* ---------- Rooms: everyone chooses on their own phone ----------
+   Phones talk to each other directly (WebRTC, through the PeerJS library). The host's phone keeps the list, so it must stay on this page.
+   Everything that arrives from another phone is treated as plain text: trimmed, cut short and escaped before it is shown. */
+const RID=c=>'meal-decider-sg-'+c,txt=(v,n)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n);
+const loadPeer=()=>window.Peer?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/peerjs.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+const roomDraw=()=>{if(!U.run&&U.view==='decide')render()};
+const roomDrop=()=>{clearTimeout(NET?.timer);try{NET?.peer?.destroy()}catch{}NET=null};
+const roomFail=m=>{const o=R||{};roomDrop();R={step:'setup',name:o.name||'',code:o.role==='guest'?o.code||'':'',msg:m};roomDraw()};
+const NOLINK="Couldn't connect. Check that both phones are online. It works best when everyone is on the same Wi-Fi.";
+function roomSend(){if(R?.role!=='host'||!NET)return;const m={t:'state',meal:R.meal,members:R.members.map(x=>({name:x.name,pick:x.pick?{name:x.pick.name}:null})),final:R.final||null};NET.conns.forEach(c=>{try{if(c.open)c.send(m)}catch{}})}
+function roomPick(d,way){if(!R||R.step!=='room'){toast('The room has closed, so your choice was not sent.');return}
+  const pick={id:d.id,name:d.name,way};R.mine=pick;
+  if(R.role==='host'){R.members[0].pick=pick;R.final=null;roomSend()}else try{NET.conns[0].send({t:'pick',...pick})}catch{toast("Your choice couldn't be sent. Try again.")}}
+function hostGot(c,d){if(!R||R.role!=='host'||!d||typeof d!=='object')return;let m=R.members.find(x=>x.id===c.peer);
+  if(d.t==='hello'&&!m&&R.members.length<MAXN)R.members.push({id:c.peer,name:txt(d.name,30)||'Guest '+R.members.length,pick:null});
+  else if(d.t==='pick'&&m&&txt(d.name,60)){m.pick={id:txt(d.id,80),name:txt(d.name,60),way:d.way==='cook'?'cook':'outside'};R.final=null}else if(d.t!=='hello')return;
+  roomSend();roomDraw()}
+function hostOpen(n){const A='ABCDEFGHJKLMNPQRSTUVWXYZ',code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join(''),peer=new Peer(RID(code));NET={peer,conns:[]};
+  NET.timer=setTimeout(()=>{if(R?.step==='wait')roomFail(NOLINK)},20000);
+  peer.on('open',()=>{clearTimeout(NET.timer);R.code=code;R.step='room';R.msg='';roomDraw()});
+  peer.on('connection',c=>{NET.conns.push(c);c.on('data',d=>hostGot(c,d));c.on('close',()=>{if(!R||R.role!=='host')return;const m=R.members.find(x=>x.id===c.peer);if(m&&!m.pick)R.members=R.members.filter(x=>x!==m);roomSend();roomDraw()})});
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch{}});
+  peer.on('error',e=>{if(NET?.peer!==peer)return;if(e.type==='unavailable-id'&&n<4){roomDrop();hostOpen(n+1)}else if(R?.step==='wait')roomFail(NOLINK)})}
+function guestOpen(){const peer=new Peer(),name=R.name;NET={peer,conns:[]};NET.timer=setTimeout(()=>{if(R?.step==='wait')roomFail(NOLINK)},20000);
+  peer.on('open',()=>{const c=peer.connect(RID(R.code),{reliable:true});NET.conns=[c];c.on('open',()=>c.send({t:'hello',name}));
+    c.on('data',d=>{if(!R||!d||d.t!=='state')return;clearTimeout(NET.timer);R.step='room';R.msg='';if(MEALS[d.meal])R.meal=d.meal;
+      R.members=(Array.isArray(d.members)?d.members:[]).slice(0,MAXN).map(x=>({name:txt(x?.name,30)||'Guest',pick:x?.pick?{name:txt(x.pick.name,60)}:null}));
+      const f=d.final;R.final=f&&Array.isArray(f.picks)?{picks:f.picks.slice(0,MAXN).map(k=>({who:txt(k?.who,30),name:txt(k?.name,60)})),place:f.place?{name:txt(f.place.name,80),addr:txt(f.place.addr,120),order:!!f.place.order}:null}:null;roomDraw()});
+    c.on('close',()=>{if(NET?.peer===peer&&R&&!R.final)roomFail('The room was closed, or the connection dropped.')})});
+  peer.on('error',e=>{if(NET?.peer!==peer||R?.final)return;roomFail(e.type==='peer-unavailable'?"There's no open room with that code. Check the code, and that the host still has the room open.":NOLINK)})}
+function viewRoom(){const g=R.role==='guest';
+  if(R.step!=='room'){const busy=R.step==='wait';return `<div class="two ask"><div class="col"><h1 tabindex="-1">Choose on your own phones</h1>
+  <p>One person starts a room and shares the code. Everyone picks a dish on their own phone, and the picks show up together.</p>
+  <label class="big" for="r-name">Your name<input id="r-name" maxlength="30" autocomplete="given-name" value="${esc(R.name||'')}" ${busy?'disabled':''}></label>
+  <div class="row"><button class="go" data-a="roomStart" ${busy?'disabled':''}>Start a room</button></div>
+  <label class="big" for="r-code">Or join with a room code<span>Four letters from the person who started the room.</span><input id="r-code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em" value="${esc(R.code||'')}" ${busy?'disabled':''}></label>
+  <div class="row"><button data-a="roomJoin" ${busy?'disabled':''}>Join the room</button></div>
+  ${R.msg?`<p class="note" role="${busy?'status':'alert'}">${esc(R.msg)}</p>`:''}
+  <p class="small soft">Phones connect straight to each other, so names and picks go only to the people in the room. A free service called PeerJS helps the phones find each other; it sees the room code and network addresses, not your names or picks. The person who starts the room needs to keep this page open.</p>
+  <div class="row"><button class="plain" data-a="roomClose">Back</button></div></div></div>`}
+  const f=R.final,n=R.members.filter(m=>m.pick).length,list=`<ul class="list" style="text-align:left">${R.members.map(m=>`<li><div><h3>${esc(m.name)}</h3><p class="small ${m.pick?'':'soft'}">${m.pick?esc(m.pick.name):'Still choosing…'}</p></div></li>`).join('')}</ul>`;
+  if(g&&f)return `<div class="mid" style="align-items:stretch"><h1 tabindex="-1" style="text-align:center">Here's what everyone is having</h1><p style="text-align:center">${MEALS[R.meal]} for ${f.picks.length}</p>
+  ${f.place?`<div class="note"><b>${f.place.order?'Order from':'Dabao from'} ${esc(f.place.name)}</b>${f.place.addr?`<br><span class="small">${esc(f.place.addr)}</span>`:''}</div>`:''}
+  <ul class="list" style="text-align:left">${f.picks.map(k=>`<li><div><h3>${esc(k.who)}</h3><p class="small">${esc(k.name)}</p></div></li>`).join('')}</ul><div class="row" style="justify-content:center"><button data-a="roomClose">Done</button></div></div>`;
+  return `<div class="mid" style="align-items:stretch"><h1 tabindex="-1" style="text-align:center">Room ${esc(R.code)}</h1>
+  <p style="text-align:center">${MEALS[R.meal]} · ${R.members.length} ${R.members.length===1?'person':'people'} here, ${n} chosen</p>
+  ${g?'':`<div class="note" style="text-align:center">Others join with the code <b style="letter-spacing:.2em">${esc(R.code)}</b> under “let everyone choose on their own phone”, or with your link.<div class="row" style="justify-content:center;margin-top:8px"><button data-a="roomShare">Share the link</button></div></div>`}
+  ${list}
+  <div class="row" style="justify-content:center"><button class="go" data-a="roomChoose">${R.mine?'Change my dish':'Choose my dish'}</button>${g?'':`<button data-a="roomDone" ${n?'':'disabled'}>Show the result</button>`}</div>
+  ${g?'<p class="small soft" style="text-align:center">The result appears here when the host finishes.</p>':'<p class="small soft" style="text-align:center">Keep this page open while people are choosing.</p>'}
+  <div class="row" style="justify-content:center"><button class="plain" data-a="roomClose">${g?'Leave the room':'Close the room'}</button></div></div>`}
 
 /* ---------- Drawing and events ---------- */
 const fitScreen=()=>{const e=document.documentElement,z=innerWidth<600?1:Math.min(1.12,innerWidth/520),h=innerHeight/z;e.style.setProperty('--z',z);e.style.setProperty('--h',h+'px');e.classList.toggle('short',h<842)};
 fitScreen();addEventListener('resize',fitScreen);
 let seen='';
-const where=()=>U.view+!!U.edit+(U.run?[U.run.i,U.run.step,cur().land,cur().ids.length,U.run.page,U.run.locating].join():'');
+const where=()=>U.view+!!U.edit+(R&&!U.run?R.step+!!R.final:'')+(U.run?[U.run.i,U.run.step,cur().land,cur().ids.length,U.run.page,U.run.locating].join():'');
 const stash=()=>{try{sessionStorage.setItem(KEY+'-now',JSON.stringify(U))}catch{}};
-const viewDecide=()=>U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,none:viewNone,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
+const viewDecide=()=>!U.run&&R?viewRoom():U.run?{you:viewYou,how:viewHow,wheel:viewWheel,more:viewMore,none:viewNone,get:viewGet,loc:viewLoc,places:viewPlaces,end:viewEnd}[U.run.step]():viewHome();
 function render(){
   const on=document.activeElement,key=app.contains(on)&&on.dataset.a?[on.dataset.a,on.dataset.v]:null,w=where();
   app.innerHTML=({decide:viewDecide,dishes:viewDishes,past:viewPast,about:viewAbout}[U.view]||viewDecide)();
@@ -756,6 +811,19 @@ const ACT={
  meal(v){U.meal=v},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
+ roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
+ roomClose(){roomDrop();R=null;ROOMX=[]},
+ roomStart(){const name=txt($('#r-name')?.value,30)||'Host';R={step:'wait',role:'host',name,meal:U.meal,members:[{id:'host',name,pick:null}],msg:'Opening the room…'};loadPeer().then(()=>hostOpen(0),()=>roomFail(NOLINK))},
+ roomJoin(){const name=txt($('#r-name')?.value,30),code=txt($('#r-code')?.value,4).toUpperCase();
+  if(!/^[A-Z]{4}$/.test(code)){R={...R,name,code,msg:'Type the four-letter room code.'};return}
+  R={step:'wait',role:'guest',name:name||'Guest',code,meal:U.meal,members:[],msg:'Joining the room…'};loadPeer().then(guestOpen,()=>roomFail(NOLINK))},
+ roomChoose(){U.meal=R.meal;U.order='food';ACT.mode('solo');U.run.room=true},
+ roomShare(){const url=location.origin+location.pathname+'?room='+R.code,text=`Join my Meal decider room ${R.code} to choose what to eat`;
+  if(navigator.share)navigator.share({title:'Meal decider',text,url}).catch(()=>{});else(navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>toast('Link copied.'),()=>toast('Tell them the code: '+R.code));return true},
+ roomDone(){const got=R.members.filter(m=>m.pick);if(!got.length)return;ROOMX=[];
+  const idOf=k=>{const d=dish(k.id);if(d.name===k.name)return d.id;const b=dishes().find(x=>x.name.toLowerCase()===k.name.toLowerCase());if(b)return b.id;
+    const x={id:'r:'+k.name,name:k.name,cuisine:'',meals:['b','l','d'],ways:['out','deliver','cook'],price:0,has:[],place:'',recipe:''};ROOMX.push(x);return x.id};
+  U.run={mode:'group',meal:R.meal,i:0,order:'food',ctx:'dish',step:'end',roomHost:true,people:got.map(m=>({...person({}),name:m.name,dish:idOf(m.pick),way:m.pick.way}))};finish()},
  quick(){U.order='food';ACT.mode('solo');const r=U.run;r.quick=true;cur().cui='any';quickPick()},
  getHow(v){U.run.get=v;U.run.near=false;U.run.step='loc';U.run.locErr=''},
  findPc(){const r=U.run,pc=String(r.pc??loc()?.pc??'').replace(/\D/g,'');r.locErr='';
@@ -782,6 +850,8 @@ const ACT={
   const out=!TYPES.includes(v)?(was?[v]:[]):was?[v,'veg']:TYPES.filter(x=>x!==v);p.needs=out.reduce(dropNeed,p.needs);
   if(!was)p.needs=addNeed(p.needs,v);settle(p)},
  toHow(){const r=U.run;remember();const p=cur();if(r.place&&!placeOk(p)){r.step='none';return}if(r.place&&!fit(p).some(d=>inCui(d,p.cui)))p.cui='any';r.step='how'},
+ placeShut(){const r=U.run,solo=r.mode==='solo'&&r.ctx==='dish',x=solo?cur().eat:r.place;if(!x)return;r.gone=[...(r.gone||[]),x.name+x.y];put(r.log,null);r.log=r.at=null;r.page=0;
+  if(r.ctx==='place')return ACT.otherPlace();if(solo)cur().eat=null;else r.place=null;r.step='places'},
  otherPlace(){const r=U.run;r.place=null;r.people.forEach(p=>{p.dish=p.land=p.eat=null;p.ids=[];p.seen=[];p.out=[]});r.i=0;r.page=0;r.step='places'},
  toOrder(){const r=U.run;r.get='order';r.near=true;r.page=0},toNear(){U.run.near=true;U.run.page=0},toFar(){U.run.near=false;U.run.page=0},toDabao(){const r=U.run;r.get='dabao';r.near=false;r.page=0},
  way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){cur().cui=v},fresh(){cur().fresh=!cur().fresh},
@@ -790,7 +860,7 @@ const ACT={
   document.querySelectorAll('[data-a=spin]').forEach(b=>{b.disabled=true;b.textContent='Spinning…'});
   $('#wheel').style.transform=`rotate(${360*3-(i+.5)*st+(Math.random()-.5)*st*.7}deg)`;
   setTimeout(()=>{if(U.run!==r||r.step!=='wheel'||cur()!==p||p.ids!==ids||p.land)return;p.land=ids[i];if(U.view==='decide')render();else stash()},matchMedia('(prefers-reduced-motion:reduce)').matches?200:1450);return true},
- yes(){const r=U.run,p=cur(),d=dish(p.land);p.dish=p.land;p.eat=null;like(d,1);if(r.place)p.eat=r.place;if(r.mode==='solo'&&p.way==='outside'&&!r.place){r.ctx='dish';r.step='get'}else advance()},
+ yes(){const r=U.run,p=cur(),d=dish(p.land);if(r.room){roomPick(d,p.way);U.run=null;return}p.dish=p.land;p.eat=null;like(d,1);if(r.place)p.eat=r.place;if(r.mode==='solo'&&p.way==='outside'&&!r.place){r.ctx='dish';r.step='get'}else advance()},
  no(){const p=cur();like(dish(p.land),-.5);if(U.run.quick){p.out.push(p.land);return quickPick()}p.out.push(p.land);p.ids=p.ids.filter(x=>x!==p.land);p.land=p.ids.length===1?p.ids[0]:null;if(!p.ids.length)U.run.step='more'},
  other(){const p=cur();p.seen=p.seen.filter(x=>!p.ids.includes(x));U.run.step='more'},
  swap(v){U.run.quick=false;build(cur(),v)},redo(){const p=cur();U.run.quick=false;p.out=[];p.seen=[];build(p,'any')},limits(){U.run.quick=false;U.run.step='you'},
@@ -824,7 +894,8 @@ app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pc'){e.pre
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(/^(decide|dishes|past|about)$/.test(v)&&v!==U.view){U.view=v;U.edit=null;render()}});
 const start=d=>{let s=d?.now;if(!s)try{s=JSON.parse(sessionStorage.getItem(KEY+'-now'))}catch{}
   if(s?.view){U={...U,...s};if(U.run)U.run.people=U.run.people.map(person)}else if(/^#(decide|dishes|past|about)$/.test(location.hash))U.view=location.hash.slice(1);
-  if(U.run?.locating)U.run.locating=false;
+  if(U.run?.locating)U.run.locating=false;if(U.run?.room||U.run?.roomHost)U.run=null;
+  const q=new URLSearchParams(location.search).get('room');if(q&&/^[A-Za-z]{4}$/.test(q)){R={step:'setup',name:'',code:q.toUpperCase(),msg:''};U.view='decide';U.run=null;history.replaceState(null,'',location.pathname)}
   try{render()}catch{U={...U,run:null,edit:null};render()}};
 start();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
