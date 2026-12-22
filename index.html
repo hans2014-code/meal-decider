@@ -86,7 +86,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Choices used across the app ---------- */
 const MEALS={b:'Breakfast',l:'Lunch',d:'Dinner'};
-const GET={tabao:['Tabao','Go there and take it away.','out'],order:['Order in','Get it delivered to you.','deliver']};
+const GET={dabao:['Dabao','Go there and take it away.','out'],order:['Order in','Get it delivered to you.','deliver']};
 const WAYS={cook:'Cook it',outside:'Outside food'};
 // Dishes store out, deliver and cook; people choose between cooking and outside food
 const can=(d,w)=>w==='cook'?d.ways.includes('cook'):d.ways.some(x=>x!=='cook');
@@ -624,11 +624,11 @@ function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),
   ${cs.length?`<div class="tiles ways flow" style="width:100%">${cs.map(([k,t,c])=>`<button data-a="swap" data-v="${esc(k)}"><b>${k===p.cui?'More '+esc(t):esc(t)}</b><span>${c} ${c===1?'dish':'dishes'}</span></button>`).join('')}</div>`:''}
   <div class="row">${rest.length?'<button class="go" data-a="swap" data-v="any">Surprise me</button>':''}${p.out.length?'<button data-a="redo">Bring back turned-down dishes</button>':''}<button data-a="limits">Change my choices</button></div>${quit}</div>`}
 
-/* ---------- Finding a place: tabao or order in, postal code, then the closest places ---------- */
+/* ---------- Finding a place: dabao or order in, postal code, then the closest places ---------- */
 // U.run.ctx says what the places are for: 'dish' (one person's chosen dish), 'group' (everyone's dishes) or 'place' (choosing the place first)
 function viewGet(){const r=U.run,c=r.ctx,d=c==='dish'?dish(cur().dish):null;
   return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">${c==='group'?'How will everyone get it?':c==='place'?'How do you want to eat?':'How will you get it?'}</h1>${d?`<p><b>${esc(d.name)}</b></p>`:''}
-  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='tabao'&&c==='place'?'Go there to eat or take away.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='dabao'&&c==='place'?'Go there to eat or take away.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
   ${c==='dish'?`<div class="row"><button class="plain" data-a="skipPlace">Skip, I'll sort it out myself</button></div>`:''}<div class="row">${back}${quit}</div></div>`}
 function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
   return `<div class="two ask"><div class="col">${r.ctx==='dish'?turn():''}<h1 tabindex="-1">Where are you?</h1>
@@ -636,7 +636,7 @@ function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
   ${r.locErr?`<p class="note" role="alert">${esc(r.locErr)}</p>`:''}</div>
   ${stage(plate(`<b>${r.ctx==='dish'?esc(dish(cur().dish).name):'Nearby'}</b>`,1))}<div class="dock"><button class="go" data-a="findPc" ${busy?'disabled':''}>${busy?'Looking it up…':'Find places'}</button><div class="row">${back}${quit}</div></div></div>`}
 // Places for this step, closest first. A group's places are ranked by how many people's dishes they have
-function candidates(){const r=U.run,l=loc(),t=r.get==='tabao';if(!l||!PLACES)return[];
+function candidates(){const r=U.run,l=loc(),t=r.get==='dabao';if(!l||!PLACES)return[];
   let list=PLACES.map(pl=>({pl,m:dist(l,pl)}));if(!t)list=list.filter(z=>z.m<=3000);
   if(r.ctx==='dish'){const d=dish(cur().dish);return list.filter(z=>sells(z.pl,d)).sort((a,b)=>a.m-b.m)}
   if(r.ctx==='group'){const ds=r.people.filter(p=>p.way==='outside'&&p.dish).map(p=>dish(p.dish));
@@ -644,12 +644,12 @@ function candidates(){const r=U.run,l=loc(),t=r.get==='tabao';if(!l||!PLACES)ret
     return list.sort((a,b)=>b.has.length-a.has.length||a.m-b.m)}
   const ok=dishes().filter(d=>d.meals.includes(r.meal));return list.filter(z=>ok.some(d=>sells(z.pl,d))).sort((a,b)=>a.m-b.m)}
 const groupDishes=()=>U.run.people.filter(p=>p.way==='outside'&&p.dish);
-function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='tabao',c=r.ctx,d=c==='dish'?dish(cur().dish):null,n=r.page||0,page=list.slice(n*4,n*4+4),all=groupDishes().length;
+function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',c=r.ctx,d=c==='dish'?dish(cur().dish):null,n=r.page||0,page=list.slice(n*4,n*4+4),all=groupDishes().length;
   const label=c==='group'?'Choose this place':c==='place'?'Eat from here':t?'Get it here':'Order from here';
-  const title=c==='dish'?(t?`Where to tabao ${esc(d.name)}`:`Order ${esc(d.name)} from`):c==='group'?'One place for everyone':t?'Places near you':'Places that can deliver to you';
+  const title=c==='dish'?(t?`Where to dabao ${esc(d.name)}`:`Order ${esc(d.name)} from`):c==='group'?'One place for everyone':t?'Places near you':'Places that can deliver to you';
   const foot=`<div class="row" style="justify-content:center">${c==='dish'?'<button class="plain" data-a="skipPlace">Skip, I\'ll decide myself</button>':''}${back}${quit}</div>${credit()}`;
   if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
-  if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${t?'near you':'within 3 km'}.`:'No places turned up near that postal code.'} ${t?'':'Try Tabao, which looks further away.'}</p>${foot}</div>`;
+  if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${t?'near you':'within 3 km'}.`:'No places turned up near that postal code.'} ${t?'':'Try Dabao, which looks further away.'}</p>${foot}</div>`;
   const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
   const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,t)}</b>${reason(z)?' · '+esc(reason(z)):''}</p><div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
@@ -662,7 +662,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='tabao',
 function links(d,p){if(p.way!=='cook'||d.recipe)return '';
   const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
   return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
-const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Tabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>
+const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||'')+' Singapore')}" target="_blank" rel="noopener">Directions</a></div>`:''}</div>`:'';
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
