@@ -24,7 +24,7 @@ button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var
 :is(button,input,textarea,a):focus-visible{outline:3px solid var(--red);outline-offset:3px}
 button.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover{filter:brightness(1.08)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px}button:disabled{opacity:.5;cursor:default}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15.5px;line-height:1.45}.about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -93,7 +93,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Choices used across the app ---------- */
 const MEALS={b:'Breakfast',l:'Lunch',d:'Dinner'};
-const GET={dabao:['Dabao','Walk there and take it away, within 1 km.','out'],order:['Order in','Get it delivered, from places 1 to 4 km away.','deliver']};
+const GET={dabao:['Dabao','Places within a 1 km walk.','out'],order:['Order in','Places 1 to 4 km away.','deliver']};
 const WAYS={cook:'Cook it',outside:'Outside food'};
 // Dishes store out, deliver and cook; people choose between cooking and outside food
 const can=(d,w)=>w==='cook'?d.ways.includes('cook'):d.ways.some(x=>x!=='cook');
@@ -529,7 +529,7 @@ const HAWKER_WEST=new Set(['Chicken chop','Fish and chips','Spaghetti bolognese'
 const atHawker=d=>d.ways.includes('out')&&(LOCAL.has(d.cuisine)&&d.price<=12||HAWKER_WEST.has(d.name));
 const sells=(pl,d)=>pl.k==='h'?atHawker(d):pl.k==='c'?atHawker(d)||d.ways.includes('out')&&d.price<=12&&ASIAN.has(d.cuisine)
   :d.ways.some(w=>w!=='cook')&&(pl.tags.includes(d.name)||!!d.cuisine&&pl.tags.includes('C:'+d.cuisine));
-const why=(pl,d)=>pl.k==='h'?'Most hawker centres have a stall for this. Check the stall directory there.':pl.k==='c'?'Food courts and coffee shops usually have a stall for this.'
+const why=(pl,d)=>pl.k==='h'?'Likely has a stall for this.':pl.k==='c'?'Likely has a stall for this.'
   :pl.tags.includes(d.name)?`Its name mentions ${d.name.toLowerCase()}.`:`Its name suggests ${d.cuisine} food.`;
 const dist=(a,b)=>{const r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r*Math.cos((a.y+b.y)/2*r);return 6371e3*Math.hypot(dx,dy)};
 const walk=m=>Math.max(1,Math.round(m*1.3/80)); // streets aren't straight lines, so add 30%, at 80 m a minute
@@ -595,11 +595,11 @@ const MAXN=20,groupN=()=>U.n||Math.min(MAXN,D.docs.group?.people?.length||4);
 function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   return `<div class="two home"><div class="col"><div class="hd"><h1 tabindex="-1">${f?'What do you want to eat?':'Where do you want to eat?'}</h1>${q?'<button class="quick" data-a="quick" title="Skips the wheel and picks a dish using your answers from last time">Decide for me</button>':''}</div>
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
-  <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}<p class="small soft" style="margin-top:8px">${f?'Spin for a dish, then find where to get it.':'Pick a place near you, then spin for what to eat there.'}</p></fieldset>
-  <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Individual</b><span>Spin the wheel for yourself.</span></button>
-  <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>${f?'Everyone takes a turn, then you can find one place that has everyone\'s food.':'Choose one place together, then everyone spins for their own dish.'}</span></button></div></fieldset>
-  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people are in your group?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
-  <div class="row"><button class="plain" data-a="roomOpen">Or let everyone choose on their own phone</button></div></div>
+  <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}</fieldset>
+  <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Just me</b></button>
+  <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>Pass this phone around.</span></button></div></fieldset>
+  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
+  <div class="row"><button class="plain" data-a="roomOpen">Use separate phones instead</button></div></div>
   ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
 
 const COMMON=['halal','veg','vegan','bud','bf','pk','sea','nu','eg','da'];
@@ -615,7 +615,7 @@ const count=p=>{const n=fit(p).length;return `<b>${n}</b><span>${n===1?'dish fit
 function viewYou(){const p=cur(),g=U.run.mode==='group',n=fit(p).length;
   return `<div class="two ask"><div class="col">${turn()}<h1 tabindex="-1">${g?'Tell us about you':'About you'}</h1>
   ${g?`<label class="big" for="p-name">What's your name?<input id="p-name" data-p="name" maxlength="30" autocomplete="off" placeholder="Person ${U.run.i+1}" value="${esc(p.name)}"></label>`:''}
-  <label class="big grow" for="p-needs">What dietary restrictions do you have?<span>Type your own or tap the common ones. Leave it blank if you have none.</span><textarea id="p-needs" data-p="needs" rows="3" maxlength="300" placeholder="For example: halal, allergic to prawns, no mushrooms">${esc(p.needs)}</textarea></label>
+  <label class="big grow" for="p-needs">What dietary restrictions do you have?<span>Type your own or tap below. Leave blank if none.</span><textarea id="p-needs" data-p="needs" rows="3" maxlength="300" placeholder="For example: halal, allergic to prawns, no mushrooms">${esc(p.needs)}</textarea></label>
   <div id="heard" class="stack" style="gap:20px">${(h=>h.top+`<div id="more" class="stack" style="gap:20px" ${h.rest.trim()?'':'hidden'}>${h.rest}</div>`)(heard(p))}</div></div>
   ${stage(plate(`<div id="count" style="display:grid">${count(p)}</div>`))}<div class="dock"><span id="fits">${n} ${n===1?'dish fits':'dishes fit'} your ${mealName()}</span><button class="go" data-a="toHow">Next</button><div class="row">${back}${quit}</div></div></div>`}
 
@@ -632,19 +632,19 @@ function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).le
 // One stall can be closed while the rest of the hawker centre or coffee shop is open, so offer another dish at the same place first
 function viewShut(){const p=cur(),x=p.eat,d=dish(p.dish),n=hereToo(p).length;
   return `<div class="mid"><h1 tabindex="-1">Stall closed or sold out?</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}
-  <p>Stalls take rest days, so this happens. The other stalls at ${esc(x.name)} are probably open.</p>
-  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)"><button data-a="dishHere" ${n?'':'disabled'}><b>Pick another dish here</b><span>${n?`${n} other ${n===1?'dish':'dishes'} that ${esc(x.name)} probably sells.`:'Nothing else here fits your choices.'}</span></button>
-  <button data-a="placeShut"><b>Find ${esc(d.name.toLowerCase())} somewhere else</b><span>Shows the next closest places.</span></button></div>
+  <p>Other stalls at ${esc(x.name)} are probably open.</p>
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)"><button data-a="dishHere" ${n?'':'disabled'}><b>Pick another dish here</b><span>${n?`${n} other ${n===1?'dish':'dishes'} to choose from.`:'Nothing else here fits your choices.'}</span></button>
+  <button data-a="placeShut"><b>Find ${esc(d.name.toLowerCase())} somewhere else</b><span>See the next closest places.</span></button></div>
   <div class="row"><button class="plain" data-a="notShut">Back</button></div></div>`}
 function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=[...l.rules.map(x=>x.label),...l.unknown.map(cap)];
   return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b>${esc(r.place.name)}</b>`,1))}
   <p>${esc(r.place.name)} probably doesn't sell anything that fits${names.length?': '+esc(names.join(', ')):' your restrictions'}. It's best to choose another eatery.</p>
   ${g?'<p class="small soft">The list will only show places that have something for everyone who has answered so far. Anyone who already chose a dish will choose again at the new place.</p>':''}
   <div class="row"><button class="go" data-a="otherPlace">Choose another eatery</button><button data-a="limits">Change my restrictions</button></div>${quit}</div>`}
-const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="small">${p.way==='cook'?'Check your ingredients first':'Recipes vary, so check with the stall first'}: ${esc(l.join(', '))}.</p>`:''};
+const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="note small" style="margin:0">${p.way==='cook'?'Check your ingredients':'Ask the stall, as recipes vary'}: <b>${esc(l.join(', '))}</b></p>`:''};
 function viewWheel(){const p=cur();
   if(p.land){const d=dish(p.land),last=p.ids.length===1&&!U.run.quick;
-    return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, take it off the wheel'}</button></div>${U.run.quick?'<p class="small soft">Picked at random from the dishes that fit your answers last time.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
+    return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, spin again'}</button></div>${U.run.quick?'<p class="small soft">Based on your last answers.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
   return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<details class="onwheel"><summary>${p.ids.length} ${p.ids.length===1?'dish':'dishes'} on the wheel${p.ids.length>24?'. See them all':''}</summary><p class="small">${p.ids.map(i=>esc(dish(i).name)).sort().join(', ')}</p></details><div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
 
 function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
@@ -656,11 +656,11 @@ function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),
 // U.run.ctx says what the places are for: 'dish' (one person's chosen dish), 'group' (everyone's dishes) or 'place' (choosing the place first)
 function viewGet(){const r=U.run,c=r.ctx,d=c==='dish'?dish(cur().dish):null;
   return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">${c==='group'?'How will everyone get it?':c==='place'?'How do you want to eat?':'How will you get it?'}</h1>${d?`<p><b>${esc(d.name)}</b></p>`:''}
-  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='dabao'&&c==='place'?'Walk there to eat or take away, within 1 km.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
+  <div class="tiles ways" style="flex:none;width:100%;grid-template-columns:minmax(0,1fr)">${Object.entries(GET).map(([k,[t,sub,w]])=>{const ok=!d||d.ways.includes(w);return `<button data-a="getHow" data-v="${k}" ${ok?'':'disabled'}><b>${t}</b><span>${ok?(k==='dabao'&&c==='place'?'Places within a 1 km walk.':sub):'Usually not available for this dish.'}</span></button>`}).join('')}</div>
   ${c==='dish'?`<div class="row"><button class="plain" data-a="skipPlace">Skip, I'll sort it out myself</button></div>`:''}<div class="row">${back}${quit}</div></div>`}
 function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
   return `<div class="two ask"><div class="col">${r.ctx==='dish'?turn():''}<h1 tabindex="-1">Where are you?</h1>
-  <label class="big" for="pc">Your postal code<span>Six digits, like 529510. It's looked up on this device and never sent anywhere.</span><input id="pc" inputmode="numeric" maxlength="6" autocomplete="postal-code" enterkeyhint="search" value="${esc(r.pc??l?.pc??'')}"></label>
+  <label class="big" for="pc">Your postal code<span>Six digits, like 529510. It stays on this phone.</span><input id="pc" inputmode="numeric" maxlength="6" autocomplete="postal-code" enterkeyhint="search" value="${esc(r.pc??l?.pc??'')}"></label>
   ${r.locErr?`<p class="note" role="alert">${esc(r.locErr)}</p>`:''}</div>
   ${stage(plate(`<b>${r.ctx==='dish'?esc(dish(cur().dish).name):'Nearby'}</b>`,1))}<div class="dock"><button class="go" data-a="findPc" ${busy?'disabled':''}>${busy?'Looking it up…':'Find places'}</button><div class="row">${back}${quit}</div></div></div>`}
 // Places for this step, closest first. A group's places are ranked by how many people's dishes they have
@@ -690,7 +690,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
   const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
   return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
-  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within about 1 km, so you can walk there. ':nr?'All within walking distance. Check in the delivery app that they deliver. ':'All 1 to 4 km away, so most should deliver to you. Check in the delivery app. '}Places come from public records and may have closed, so check opening hours before you go.</p>
+  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within 1 km. Check opening hours before you go.':nr?'All within 1 km. Check that they deliver.':'All 1 to 4 km away. Check that they deliver.'}</p>
   <ul class="list places">${page.map((z,j)=>card(z,n*4+j)).join('')}</ul>${earlier}
   <div class="row" style="justify-content:center"><button data-a="morePl">${list.length>(n+1)*4?'Show the next closest':'Start again from the closest'}</button></div>${sw}${foot}</div>`}
 
@@ -714,7 +714,7 @@ function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.P
 
 function viewDishes(){
   if(U.edit)return viewEdit();const l=own();
-  return `<div class="col"><div class="row" style="justify-content:space-between"><h1 tabindex="-1">My dishes</h1><button class="go" data-a="new">Add a dish</button></div><p>The app already has ${BUILTIN.length} dishes. Add your own favourites here and they'll join the wheel.</p>${l.length?`<ul class="list">${l.map(f=>`<li><div><h3>${esc(f.name)}</h3><p class="small soft">${esc(f.meals.map(m=>MEALS[m]).join(', '))}. ${esc(facts(f))}${f.has?'':". Contents not filled in, so it's hidden when there are dietary restrictions"}</p></div><div class="row"><button class="plain" data-a="edit" data-v="${f.id}" aria-label="Edit ${esc(f.name)}">Edit</button><button class="plain" data-a="del" data-v="${f.id}" aria-label="Remove ${esc(f.name)}">Remove</button></div></li>`).join('')}</ul>`:'<p>Home cooking and a favourite stall are good ones to start with.</p>'+stage(plate('<b>0</b><span>dishes of your own</span>'))}</div>`}
+  return `<div class="col"><div class="row" style="justify-content:space-between"><h1 tabindex="-1">My dishes</h1><button class="go" data-a="new">Add a dish</button></div><p>Add your own favourites and they'll join the wheel.</p>${l.length?`<ul class="list">${l.map(f=>`<li><div><h3>${esc(f.name)}</h3><p class="small soft">${esc(f.meals.map(m=>MEALS[m]).join(', '))}. ${esc(facts(f))}${f.has?'':". Contents not filled in, so it's hidden when there are dietary restrictions"}</p></div><div class="row"><button class="plain" data-a="edit" data-v="${f.id}" aria-label="Edit ${esc(f.name)}">Edit</button><button class="plain" data-a="del" data-v="${f.id}" aria-label="Remove ${esc(f.name)}">Remove</button></div></li>`).join('')}</ul>`:stage(plate('<b>0</b><span>dishes of your own</span>'))}</div>`}
 
 function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c=>[c,c]));
   return `<div class="stack" style="max-width:720px;margin:auto"><h1 tabindex="-1">${f.id?'Edit dish':'Add a dish'}</h1><div class="form">
@@ -728,16 +728,17 @@ function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c
   <label for="e-recipe">Ingredients and steps<textarea id="e-recipe" data-f="recipe" rows="4">${esc(f.recipe)}</textarea></label>
   <div class="row"><button class="go" data-a="save">Save dish</button><button data-a="cancel">Cancel</button></div></div></div>`}
 
-function viewAbout(){return `<div class="col" style="gap:22px"><h1 tabindex="-1">About Meal decider</h1>
-  <p>Can't decide what to eat? Spin for a dish that fits your diet, budget and cuisine, then find places near you that probably sell it. Or start with a place and spin for what to eat there.</p>
-  <h2>Your information stays on this device</h2><p>Your dietary restrictions, dishes, past meals and postal code are saved only in this browser. There's no account and no server, and your postal code is looked up on this device without being sent anywhere. The one exception is a room for choosing on separate phones: the names and picks typed there go straight to the other phones in the room, and a free service called PeerJS helps the phones find each other.</p>
-  <button data-a="wipe" style="justify-self:start">Delete everything saved on this device</button>
-  <h2>Where the eateries come from</h2><p>Hawker centres and their cleaning closure dates come from the National Environment Agency and postal codes from HDB, both on data.gov.sg. Restaurants, food courts and coffee shops come from OpenStreetMap, the map anyone can edit. The list is refreshed every month${DATA_DATE?`, most recently on ${esc(DATA_DATE)}`:''}. Nobody publishes menus, so the app guesses what a place sells: hawker centres and food courts are assumed to sell the usual local dishes, and other places only what their name or listed cuisine suggests. Some places may have closed, and some won't be listed.</p>
-  <p>The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
-  <h2>Check before you eat</h2><p>What each dish contains is a general estimate, not a guarantee. If you have an allergy, or need food to be halal-certified, check with the stall.</p>
+function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabindex="-1">About</h1>
+  <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
+  <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li><li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
+  <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
+  <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
+  <p>Nobody publishes menus, so the app guesses what each place sells. Some places may have closed or be missing.</p>
+  <h2>Check before you eat</h2><p>What a dish contains is an estimate. If you have an allergy or need halal-certified food, ask the stall.</p>
+  <p class="small soft">The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
   <p class="small soft">Meal decider is an independent project and isn't connected to or endorsed by any government agency.</p>${credit()}</div>`}
 function viewPast(){const t=Object.keys(taste()).length,p=past();
-  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Once you settle on a meal it shows up here, so the app can avoid repeating it too soon.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
+  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Meals you settle on show up here.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
 
 /* ---------- Moving through the steps ---------- */
 function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=c;p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
@@ -783,13 +784,13 @@ function guestOpen(){const peer=new Peer(),name=R.name;NET={peer,conns:[]};NET.t
   peer.on('error',e=>{if(NET?.peer!==peer||R?.final)return;roomFail(e.type==='peer-unavailable'?"There's no open room with that code. Check the code, and that the host still has the room open.":NOLINK)})}
 function viewRoom(){const g=R.role==='guest';
   if(R.step!=='room'){const busy=R.step==='wait';return `<div class="two ask"><div class="col"><h1 tabindex="-1">Choose on your own phones</h1>
-  <p>One person starts a room and shares the code. Everyone picks a dish on their own phone, and the picks show up together.</p>
+  <p>One person starts a room. Everyone else joins with the code.</p>
   <label class="big" for="r-name">Your name<input id="r-name" maxlength="30" autocomplete="given-name" value="${esc(R.name||'')}" ${busy?'disabled':''}></label>
   <div class="row"><button class="go" data-a="roomStart" ${busy?'disabled':''}>Start a room</button></div>
-  <label class="big" for="r-code">Or join with a room code<span>Four letters from the person who started the room.</span><input id="r-code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em" value="${esc(R.code||'')}" ${busy?'disabled':''}></label>
+  <label class="big" for="r-code">Or join with a room code<input id="r-code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em" value="${esc(R.code||'')}" ${busy?'disabled':''}></label>
   <div class="row"><button data-a="roomJoin" ${busy?'disabled':''}>Join the room</button></div>
   ${R.msg?`<p class="note" role="${busy?'status':'alert'}">${esc(R.msg)}</p>`:''}
-  <p class="small soft">Phones connect straight to each other, so names and picks go only to the people in the room. A free service called PeerJS helps the phones find each other; it sees the room code and network addresses, not your names or picks. The person who starts the room needs to keep this page open.</p>
+  <p class="small soft">Names and picks go only to phones in the room. Whoever starts it must keep this page open. More in About.</p>
   <div class="row"><button class="plain" data-a="roomClose">Back</button></div></div></div>`}
   const f=R.final,n=R.members.filter(m=>m.pick).length,list=`<ul class="list" style="text-align:left">${R.members.map(m=>`<li><div><h3>${esc(m.name)}</h3><p class="small ${m.pick?'':'soft'}">${m.pick?esc(m.pick.name):'Still choosing…'}</p></div></li>`).join('')}</ul>`;
   if(g&&f)return `<div class="mid" style="align-items:stretch"><h1 tabindex="-1" style="text-align:center">Here's what everyone is having</h1><p style="text-align:center">${MEALS[R.meal]} for ${f.picks.length}</p>
@@ -797,7 +798,7 @@ function viewRoom(){const g=R.role==='guest';
   <ul class="list" style="text-align:left">${f.picks.map(k=>`<li><div><h3>${esc(k.who)}</h3><p class="small">${esc(k.name)}</p></div></li>`).join('')}</ul><div class="row" style="justify-content:center"><button data-a="roomClose">Done</button></div></div>`;
   return `<div class="mid" style="align-items:stretch"><h1 tabindex="-1" style="text-align:center">Room ${esc(R.code)}</h1>
   <p style="text-align:center">${MEALS[R.meal]} · ${R.members.length} ${R.members.length===1?'person':'people'} here, ${n} chosen</p>
-  ${g?'':`<div class="note" style="text-align:center">Others join with the code <b style="letter-spacing:.2em">${esc(R.code)}</b> under “let everyone choose on their own phone”, or with your link.<div class="row" style="justify-content:center;margin-top:8px"><button data-a="roomShare">Share the link</button></div></div>`}
+  ${g?'':`<div class="note" style="text-align:center">Others join with the code <b style="letter-spacing:.2em">${esc(R.code)}</b> under “Use separate phones instead”, or with your link.<div class="row" style="justify-content:center;margin-top:8px"><button data-a="roomShare">Share the link</button></div></div>`}
   ${list}
   <div class="row" style="justify-content:center"><button class="go" data-a="roomChoose">${R.mine?'Change my dish':'Choose my dish'}</button>${g?'':`<button data-a="roomDone" ${n?'':'disabled'}>Show the result</button>`}</div>
   ${g?'<p class="small soft" style="text-align:center">The result appears here when the host finishes.</p>':'<p class="small soft" style="text-align:center">Keep this page open while people are choosing.</p>'}
