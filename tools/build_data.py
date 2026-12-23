@@ -234,6 +234,7 @@ def add_closures(places, rows):
             near[8:] = [sorted(spans)]
             n += 1
     print(f"Closure dates added for {n} hawker centres")
+    print(f"Delivery known for {sum(len(x) > 9 for x in places)} places: {sum(len(x) > 9 and x[9] == 1 for x in places)} deliver, {sum(len(x) > 9 and x[9] == -1 for x in places)} don't")
 
 
 def dist(a, b):
@@ -301,7 +302,12 @@ def main():
         addr = " ".join(v for v in [t.get("addr:housenumber", ""), t.get("addr:street", "")] if v).strip()
         if t.get("addr:unit"):
             addr += f" #{t['addr:unit']}"
-        places.append([name, kind, pt[0], pt[1], addr, pc if re.fullmatch(r"\d{6}", pc) else "", tags, 0])
+        row = [name, kind, pt[0], pt[1], addr, pc if re.fullmatch(r"\d{6}", pc) else "", tags, 0]
+        # OpenStreetMap's delivery tag, where someone has filled it in: 1 delivers, -1 doesn't
+        dv = 1 if t.get("delivery") in ("yes", "only") else -1 if t.get("delivery") == "no" else 0
+        if dv:
+            row += [[], dv]
+        places.append(row)
 
     add_closures(places, closures)
     out = {
