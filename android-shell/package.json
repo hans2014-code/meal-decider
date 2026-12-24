@@ -1,0 +1,10 @@
+{
+  "name": "meal-decider-android",
+  "private": true,
+  "description": "A thin Android app around the Meal decider website. Built by GitHub Actions; see .github/workflows/build-android.yml",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  }
+}
