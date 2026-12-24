@@ -36,14 +36,14 @@ out center tags;"""
 
 # Words in a place's name that suggest a cuisine (comma-separated, so phrases can have spaces)
 CUISINE_WORDS = {
-    "Japanese": "japanese,japan,sushi,ramen,udon,soba,donburi,izakaya,yakitori,yakiniku,katsu,tonkatsu,tempura,teppanyaki,omakase,gyoza,bento,sashimi",
+    "Japanese": "japanese,japan,izakaya,yakitori,yakiniku,teppanyaki,omakase",
     "Korean": "korean,korea,kimchi,bibimbap,tteokbokki,bulgogi,seoul,jjigae,kbbq",
     "Thai": "thai,thailand,bangkok,tom yum,mookata,siam",
     "Vietnamese": "vietnam,vietnamese,pho,banh mi,saigon,hanoi",
-    "Indian": "indian,india,prata,briyani,biryani,tandoor,tandoori,thosai,dosa,banana leaf,mamak,chapati,naan,punjabi",
+    "Indian": "indian,india,mamak,punjabi",
     "Malay": "malay,nasi,padang,penyet,sup tulang,warung,mee rebus,lontong,rendang",
-    "Chinese": "chinese,dim sum,zi char,tze char,cze char,steamboat,hotpot,hot pot,dumpling,xiao long bao,kut teh,porridge,congee,cantonese,teochew,hokkien,hainanese,hakka,szechuan,sichuan,mala,hunan,noodle,noodles,kway teow,roast meat",
-    "Western": "western,pizza,burger,burgers,grill,bistro,steak,steakhouse,pasta,italian,trattoria,brunch,diner",
+    "Chinese": "chinese,zi char,tze char,cze char,cantonese,teochew,hokkien,hainanese,hakka,szechuan,sichuan,hunan,noodle,noodles,kway teow",
+    "Western": "western,grill,bistro,diner",
     "Peranakan": "peranakan,nonya,nyonya",
     "Indonesian": "indonesia,indonesian,bakso,jakarta",
     "Taiwanese": "taiwan,taiwanese,taipei",
@@ -51,12 +51,28 @@ CUISINE_WORDS = {
     "Middle Eastern": "kebab,shawarma,turkish,lebanese,arabic,mandi,falafel,persian",
     "Mexican": "mexican,taco,tacos,burrito,cantina",
 }
+# Words in a name that point to particular dishes, not a whole cuisine: a ramen shop doesn't sell sushi
+PASTA = "Carbonara,Aglio olio,Spaghetti bolognese,Tomato pasta"
+ITALIAN = PASTA + ",Lasagne,Pizza,Margherita pizza,Mushroom risotto"
+NAME_DISHES = {
+    "pasta": PASTA, "italian": ITALIAN, "trattoria": ITALIAN, "pizzeria": "Pizza,Margherita pizza", "steakhouse": "Steak,Lamb chop",
+    "brunch": "Full breakfast,Eggs Benedict,Avocado toast,Pancakes,French toast",
+    "sushi": "Sushi,Chirashi don,Salmon don", "sashimi": "Sushi,Chirashi don", "udon": "Udon soup,Curry udon", "soba": "Cold soba",
+    "donburi": "Gyudon,Chicken teriyaki don,Salmon don,Unagi don,Tempura don", "katsu": "Tonkatsu,Katsu curry",
+    "tempura": "Tempura don", "bento": "Japanese bento", "unagi": "Unagi don",
+    "steamboat": "Hotpot", "dumpling": "Xiao long bao,Vegetarian dumplings", "dumplings": "Xiao long bao,Vegetarian dumplings",
+    "kut teh": "Bak kut teh", "porridge": "Century egg porridge,Fish porridge", "congee": "Century egg porridge,Fish porridge",
+    "roast meat": "Roast meat rice", "roasted": "Roast meat rice,Duck rice", "tandoor": "Tandoori chicken, naan|Butter chicken, naan",
+    "tandoori": "Tandoori chicken, naan|Butter chicken, naan", "naan": "Butter chicken, naan|Paneer masala, naan",
+    "chapati": "Chapati with curry", "banana leaf": "Banana leaf meal", "biryani": "Chicken biryani,Mutton biryani,Vegetable biryani",
+    "briyani": "Chicken biryani,Mutton biryani,Vegetable biryani",
+}
 # OpenStreetMap cuisine=* values, as cuisines or dishes of the app
 OSM_CUISINE = {
-    "japanese": "C:Japanese", "sushi": "Sushi", "ramen": "Ramen", "udon": "C:Japanese", "korean": "C:Korean", "thai": "C:Thai",
+    "japanese": "C:Japanese", "sushi": "Sushi,Chirashi don,Salmon don", "ramen": "Ramen", "udon": "Udon soup,Curry udon", "korean": "C:Korean", "thai": "C:Thai",
     "vietnamese": "C:Vietnamese", "indian": "C:Indian", "north_indian": "C:Indian", "south_indian": "C:Indian", "malay": "C:Malay",
     "malaysian": "C:Malay", "chinese": "C:Chinese", "cantonese": "C:Chinese", "dim_sum": "Dim sum", "noodle": "C:Chinese",
-    "hot_pot": "Hotpot", "hotpot": "Hotpot", "burger": "Burger and fries", "pizza": "Pizza", "italian": "C:Western",
+    "hot_pot": "Hotpot", "hotpot": "Hotpot", "burger": "Burger and fries", "pizza": "Pizza,Margherita pizza", "italian": ITALIAN,
     "american": "C:Western", "western": "C:Western", "steak_house": "Steak", "french": "C:Western", "european": "C:Western",
     "peranakan": "C:Peranakan", "nyonya": "C:Peranakan", "indonesian": "C:Indonesian", "taiwanese": "C:Taiwanese",
     "hong_kong": "C:Hong Kong", "lebanese": "C:Middle Eastern", "turkish": "C:Middle Eastern", "kebab": "Kebab platter",
@@ -65,7 +81,7 @@ OSM_CUISINE = {
     # values may list several dishes, comma-separated
     "chicken": "Fried chicken and fries", "fried_chicken": "Fried chicken and fries", "wings": "Fried chicken and fries",
     "sandwich": "Club sandwich,Egg sandwich,Chicken wrap,Grilled cheese sandwich,Tomato mozzarella sandwich",
-    "pasta": "Carbonara,Aglio olio,Spaghetti bolognese,Tomato pasta,Lasagne", "steak": "Steak", "salad": "Caesar salad,Vegan grain bowl",
+    "pasta": PASTA + ",Lasagne", "steak": "Steak", "salad": "Caesar salad,Vegan grain bowl",
     "breakfast": "Full breakfast,Eggs Benedict,Avocado toast,Pancakes,French toast,Eggs and hash browns",
     "brunch": "Full breakfast,Eggs Benedict,Avocado toast,Pancakes,French toast,Eggs and hash browns",
     "pancake": "Pancakes", "waffle": "Waffles", "bagel": "Bagel with cream cheese", "poke": "Poke bowl",
@@ -76,13 +92,12 @@ OSM_CUISINE = {
     "tex-mex": "C:Mexican", "taco": "C:Mexican", "burrito": "C:Mexican", "german": "C:Western", "spanish": "C:Western", "greek": "C:Western",
     "mediterranean": "C:Western", "british": "C:Western", "portuguese": "C:Western", "teochew": "C:Chinese", "hokkien": "C:Chinese",
     "hainanese": "C:Chinese", "sichuan": "C:Chinese", "szechuan": "C:Chinese", "shanghainese": "C:Chinese", "hakka": "C:Chinese",
-    "yakiniku": "C:Japanese", "yakitori": "C:Japanese", "tempura": "C:Japanese", "donburi": "C:Japanese", "soba": "C:Japanese",
-    "tonkatsu": "C:Japanese", "izakaya": "C:Japanese", "teppanyaki": "C:Japanese", "japanese_curry": "Katsu curry",
+    "yakiniku": "C:Japanese", "yakitori": "C:Japanese", "tempura": "Tempura don", "donburi": "Gyudon,Chicken teriyaki don,Salmon don,Unagi don",
+    "soba": "Cold soba", "tonkatsu": "Tonkatsu,Katsu curry", "izakaya": "C:Japanese", "teppanyaki": "C:Japanese", "japanese_curry": "Katsu curry",
     "korean_bbq": "Korean barbecue", "shawarma": "Chicken shawarma wrap", "falafel": "Falafel wrap", "persian": "C:Middle Eastern",
     "moroccan": "C:Middle Eastern",
 }
 # What well-known chains sell, for outlets whose name and OpenStreetMap details don't say (name as written by words(), then dishes)
-PASTA = "Carbonara,Aglio olio,Spaghetti bolognese,Tomato pasta"
 CHAIN_TAGS = {
     "kfc": "Fried chicken and fries", "popeyes": "Fried chicken and fries", "texas chicken": "Fried chicken and fries",
     "arnold s": "Fried chicken and fries", "wingstop": "Fried chicken and fries", "jollibee": "Fried chicken and fries",
@@ -195,9 +210,10 @@ def tagger():
                for ph in DISH_ALIASES.get(name, name.lower()).split(",") if len(ph) >= 4]
 
     known = {name for name, _, _ in dishes}
-    for src in (OSM_CUISINE, CHAIN_TAGS):  # a typo here would quietly lose a dish, so say so
+    split = lambda v: [d.strip() for d in v.split("|" if "|" in v else ",") if d.strip()]
+    for src in (OSM_CUISINE, CHAIN_TAGS, NAME_DISHES):  # a typo here would quietly lose a dish, so say so
         for v in src.values():
-            for d in v.split(","):
+            for d in split(v):
                 if not d.startswith("C:") and d not in known:
                     print(f"Note: '{d}' is not a dish in the app")
 
@@ -206,11 +222,15 @@ def tagger():
         tags = {d for ph, d in phrases if has(t, ph)}
         cuisines = [c.strip().replace(" ", "_") for c in re.split(r"[;,]", osm_cuisine.lower())]
         for c in cuisines:
-            tags.update(v for v in OSM_CUISINE.get(c, "").split(",") if v)
-        for chain, v in CHAIN_TAGS.items():
-            if has(t, chain):
-                tags.update(v.split(","))
+            tags.update(split(OSM_CUISINE.get(c, "")))
+        for w, v in NAME_DISHES.items():
+            if has(t, w):
+                tags.update(split(v))
         tags |= {"C:" + c for c, ws in CUISINE_WORDS.items() if any(has(t, w) for w in ws.split(","))}
+        chain = [v for c, v in CHAIN_TAGS.items() if has(t, c)]
+        if chain:  # a chain's menu is known, so don't also guess a whole cuisine for it
+            tags = {x for x in tags if not x.startswith("C:")} | {d for v in chain for d in split(v)}
+            tags |= {d for d in split(",".join(chain)) if d.startswith("C:")}
         tags = {x for x in tags if x.startswith("C:") or x in known}
         if (t_osm.get("diet:vegetarian") == "only" or t_osm.get("diet:vegan") == "only" or {"vegetarian", "vegan"} & set(cuisines)
                 or any(w in name.lower() if ord(w[0]) > 127 else has(t, w) for w in VEG_WORDS.split(","))):
