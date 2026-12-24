@@ -99,6 +99,11 @@ CHAIN_TAGS = {
     "swensen s": "Chicken chop,Fish and chips,Spaghetti bolognese", "astons": "Steak,Chicken chop,Fish and chips,Lamb chop",
     "collin s": "Steak,Chicken chop,Fish and chips,Lamb chop", "jack s place": "Steak,Chicken chop,Fish and chips,Lamb chop",
     "boon tong kee": "Chicken rice", "haidilao": "Hotpot", "beauty in the pot": "Hotpot",
+    "stuff d": "Kebab platter,Burrito", "tim ho wan": "Dim sum,Char siew bao", "fish & co": "Fish and chips",
+    "han s": "Chicken chop,Fish and chips,Spaghetti bolognese", "canton paradise": "Dim sum,Roast meat rice", "sanook kitchen": "C:Thai",
+    "encik tan": "Wanton mee,Fishball noodles,Laksa", "chang cheng": "Cai png", "buddy hoagies": "Chicken chop,Fish and chips",
+    "ps cafe": "C:Western", "kaffe & toast": "Kaya toast and eggs", "nanyang old coffee": "Kaya toast and eggs",
+    "coffee hive": "Kaya toast and eggs", "nam kee pau": "Char siew bao,Red bean bao,Lo mai gai",
 }
 # Signs that a place serves only vegetarian food: it gets the tag "V"
 VEG_WORDS = "vegetarian,vegan,veggie,veg,素食,素,斋"
@@ -111,7 +116,7 @@ DISH_ALIASES = {
     "Poke bowl": "poke", "Fish and chips": "fish and chips,fish & chips", "Kebab platter": "kebab", "Chicken shawarma wrap": "shawarma",
     "Falafel wrap": "falafel", "Tacos": "taco,tacos", "Braised pork rice": "lu rou fan,braised pork rice", "Burger and fries": "burger,burgers",
 }
-COURT_WORDS = "coffee shop,coffeeshop,kopitiam,food court,foodcourt,eating house,canteen,koufu,food republic,food junction,kimly,foodfare,food village,food loft"
+COURT_WORDS = "coffee shop,coffeeshop,kopitiam,food court,foodcourt,eating house,canteen,koufu,food republic,food junction,kimly,foodfare,food village,food loft,s11"
 HAWKER_WORDS = "hawker centre,hawker center,food centre,food center,market & food,market and food"
 
 
