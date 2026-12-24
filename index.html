@@ -22,7 +22,7 @@ button,input,textarea,select{font:inherit;color:inherit}input,textarea{width:100
 button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var(--ink);border-radius:12px;background:transparent;font-weight:600;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 @media(hover:hover){button:hover,.btn:hover{background:var(--line)}}
 :is(button,input,textarea,a):focus-visible{outline:3px solid var(--red);outline-offset:3px}
-button.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover{filter:brightness(1.08)}
+button.go,.btn.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover,.btn.go:hover{filter:brightness(1.08);background:var(--red)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px}button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15.5px;line-height:1.45}.askd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}.askd .row{gap:6px;flex-wrap:nowrap}.askd button{padding:6px 12px;min-height:0;font-size:14px}
 .about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
@@ -87,6 +87,16 @@ label.big{display:grid;gap:11px;font-weight:800;font-size:19px}label.big input,l
 <div id="toast" role="status" hidden></div>
 <script>
 {
+/* ---------- Settings to fill in later ----------
+   counter:    your GoatCounter code (the "mycode" in mycode.goatcounter.com). Empty means nothing is counted.
+               It counts visits and a few steps (started, decided, tapped the order button). Never dishes, places, names or postal codes.
+   orderLink:  a referral link from a delivery app's affiliate programme. Empty means the button does a web search instead.
+   orderLabel: what the button says when orderLink is set, for example "Order on foodpanda". */
+const SETTINGS={counter:'',orderLink:'',orderLabel:''};
+const tallyQ=[];let tallyOn=false;
+const tally=name=>{if(!SETTINGS.counter)return;if(!tallyOn){tallyQ.push(name);return}try{window.goatcounter.count(name==='visit'?{path:'/'}:{path:name,title:name,event:true})}catch{}};
+if(/^[a-z0-9-]{1,60}$/i.test(SETTINGS.counter)){window.goatcounter={no_onload:true};const t=document.createElement('script');t.async=true;t.src='https://gc.zgo.at/count.js';
+  t.dataset.goatcounter=`https://${SETTINGS.counter}.goatcounter.com/count`;t.onload=()=>{tallyOn=true;tallyQ.splice(0).forEach(tally)};document.head.append(t);tally('visit')}
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -739,15 +749,18 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
 function links(d,p){if(p.way!=='cook'||d.recipe)return '';
   const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
   return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
+// Order in: a way out to a delivery app. With a referral link set, the app says that it may earn from the order
+const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink);
+  return `<div class="row"><a class="btn go" data-a="orderTap" target="_blank" rel="noopener${go?' sponsored':''}" href="${esc(go?SETTINGS.orderLink:'https://www.google.com/search?q='+encodeURIComponent(x.name+' Singapore food delivery'))}">${esc(go&&SETTINGS.orderLabel||'Find it on a delivery app')}</a></div>${go?'<p class="small soft">Meal decider may earn a small fee if you order through this link.</p>':''}`};
 const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||'')+' Singapore')}" target="_blank" rel="noopener">Directions</a></div>`:''}</div>`:'';
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
-    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
+    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&U.run.get==='order'?orderBtn(p.eat):''}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
   const g=groupDishes().length,x=r.place;
   return `<div class="mid" style="max-width:none"><h1 tabindex="-1">Here's what everyone is having</h1><p>${MEALS[r.meal]} for ${r.people.length}</p>
-  ${x?placeInfo(x,r.get!=='order')+(x.k!=='f'?`<p class="small soft">If someone's stall is closed or sold out, tap Change under their name to pick another dish from this place.</p>`:''):g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
+  ${x?placeInfo(x,r.get!=='order')+(r.get==='order'?orderBtn(x):'')+(x.k!=='f'?`<p class="small soft">If someone's stall is closed or sold out, tap Change under their name to pick another dish from this place.</p>`:''):g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
 
 const SLICE=[['#c9281a','#fff'],['#fffdf7','#2b1030'],['#2b1030','#fff'],['#f29a1f','#2b1030']];
 function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.PI/180;return(200+r*Math.cos(t)).toFixed(1)+' '+(200+r*Math.sin(t)).toFixed(1)};
@@ -771,7 +784,7 @@ function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c
 
 function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabindex="-1">About</h1>
   <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
-  <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li><li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
+  <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li>${SETTINGS.counter?'<li>The app counts visits and decisions through GoatCounter, without cookies. It never records what you chose, where you are, or who you are.</li>':''}${/^https:/.test(SETTINGS.orderLink)?'<li>The order button is a referral link: Meal decider may earn a small fee if you order through it.</li>':''}<li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
   <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
   <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB, and OpenStreetMap for other addresses.</li><li>Opening hours: OpenStreetMap, where someone has added them. They may differ on public holidays.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
   <p>Nobody publishes menus, so the app guesses what each place sells. Some places may have closed or be missing.</p>
@@ -791,6 +804,7 @@ function quickPick(){const p=cur(),pool=fit(p).filter(d=>!p.seen.includes(d.id))
 function finish(){const r=U.run;r.step='end';r.redo=false;r.log=r.log||uid('h');r.at=r.at||Date.now();
   past().slice(99).forEach(p=>put(p.id,null));
   const picks=r.people.map((p,i)=>({who:who(p,i),name:dish(p.dish).name,from:p.eat?.name||(r.place&&p.way==='outside'?r.place.name:'')}));put(r.log,{kind:'dinner',meal:r.meal,food:r.people[0].dish,name:picks[0].name,at:r.at,people:picks.length,picks});
+  if(!r.counted){r.counted=true;tally('decided-'+(r.roomHost?'room':r.quick?'quick':r.mode));tally('how-'+(r.people.every(p=>p.way==='cook')?'cook':r.get==='order'?'order':(r.mode==='solo'?r.people[0].eat:r.place)?'dabao':'no-place'))}
   const ox=r.get==='order'&&(r.mode==='solo'?r.people[0].eat:r.place);if(ox&&!dvOf(ox))put('askDeliv',{k:pkey(ox),name:ox.name,at:Date.now()});
   if(r.roomHost&&R?.role==='host'){R.final={picks:picks.map(({who,name})=>({who,name})),place:r.place?{name:r.place.name,addr:r.place.addr||'',order:r.get==='order'}:null};roomSend()}}
 
@@ -876,7 +890,8 @@ const ACT={
  meal(v){U.meal=v},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
- begin(){U.welcome=false},
+ begin(){U.welcome=false;tally('start')},
+ orderTap(){tally('order-tap');return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
  roomClose(){roomDrop();R=null;ROOMX=[]},
