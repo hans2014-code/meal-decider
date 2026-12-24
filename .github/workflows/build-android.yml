@@ -45,7 +45,12 @@ jobs:
       - name: Build the app
         working-directory: android-shell/android
         run: |
-          ./gradlew assembleDebug --no-daemon
+          # The download servers are sometimes busy, so try up to three times
+          for try in 1 2 3; do
+            ./gradlew --init-script ../mirror.gradle assembleDebug --no-daemon && break
+            [ "$try" = 3 ] && exit 1
+            echo "Build failed, waiting before try $((try + 1))"; sleep 90
+          done
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/meal-decider.apk"
           ls -la "$GITHUB_WORKSPACE/meal-decider.apk"
       - name: Publish the download
