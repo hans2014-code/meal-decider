@@ -750,15 +750,18 @@ function links(d,p){if(p.way!=='cook'||d.recipe)return '';
   const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
   return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
 // Order in: a way out to a delivery app. With a referral link set, the app says that it may earn from the order
-const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink);
-  return `<div class="row"><a class="btn go" data-a="orderTap" target="_blank" rel="noopener${go?' sponsored':''}" href="${esc(go?SETTINGS.orderLink:'https://www.google.com/search?q='+encodeURIComponent(x.name+' Singapore food delivery'))}">${esc(go&&SETTINGS.orderLabel||'Find it on a delivery app')}</a></div>${go?'<p class="small soft">Meal decider may earn a small fee if you order through this link.</p>':''}`};
+const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink),n=esc(x.name),
+  link=(href,label,extra='')=>`<a class="btn go" data-a="orderTap" data-v="${n}" target="_blank" rel="noopener${extra}" href="${esc(href)}">${esc(label)}</a>`;
+  // The delivery apps have no public link to one restaurant by name, so these open the app and copy the name for its search
+  return `<div class="row">${go?link(SETTINGS.orderLink,SETTINGS.orderLabel||'Order now',' sponsored'):link('https://food.grab.com/sg/en/','GrabFood')+link('https://www.foodpanda.sg/','foodpanda')}</div>
+  <p class="small soft">Tapping one copies the place's name, ready to paste into its search.${go?' Meal decider may earn a small fee if you order through this link.':''}</p>`};
 // Directions go to the place's exact spot on the map, not a search by name. No starting point is sent: the maps app uses where the phone is
 const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${(+x.y).toFixed(6)}%2C${(+x.x).toFixed(6)}&travelmode=walking" target="_blank" rel="noopener">Walking directions</a></div>`:''}</div>`:'';
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
-    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&U.run.get==='order'?orderBtn(p.eat):''}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button data-a="uneat">I changed my mind</button><button class="plain" data-a="home">Done</button></div></div>`}
+    return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&U.run.get==='order'?orderBtn(p.eat):''}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button class="plain" data-a="uneat">Back</button><button data-a="home">Done</button></div></div>`}
   const g=groupDishes().length,x=r.place;
   return `<div class="mid" style="max-width:none"><h1 tabindex="-1">Here's what everyone is having</h1><p>${MEALS[r.meal]} for ${r.people.length}</p>
   ${x?placeInfo(x,r.get!=='order')+(r.get==='order'?orderBtn(x):'')+(x.k!=='f'?`<p class="small soft">If someone's stall is closed or sold out, tap Change under their name to pick another dish from this place.</p>`:''):g?`<button class="go" data-a="gfind">Find one place for everyone</button>`:''}<ul class="meals">${r.people.map((p,i)=>{const d=dish(p.dish);return `<li><h2>${esc(who(p,i))}</h2><div class="plate dish"><b>${esc(d.name)}</b></div><p class="small">${esc(facts(d,p))}</p>${caution(p)}${recipe(d,p)}${links(d,p)}<button class="plain" data-a="change" data-v="${i}" aria-label="Change ${esc(who(p,i))}'s choice">Change</button></li>`}).join('')}</ul><div class="row"><button class="go" data-a="copy">Copy the list</button><button data-a="home">Done</button></div></div>`}
@@ -892,7 +895,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
  begin(){U.welcome=false;tally('start')},
- orderTap(){tally('order-tap');return true},
+ orderTap(v){tally('order-tap');try{navigator.clipboard?.writeText(v||'')?.catch(()=>{})}catch{}return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
  roomClose(){roomDrop();R=null;ROOMX=[]},
@@ -953,7 +956,9 @@ const ACT={
  no(){const p=cur();like(dish(p.land),-.5);if(U.run.quick){p.out.push(p.land);return quickPick()}p.out.push(p.land);p.ids=p.ids.filter(x=>x!==p.land);p.land=p.ids.length===1?p.ids[0]:null;if(!p.ids.length)U.run.step='more'},
  other(){const p=cur();p.seen=p.seen.filter(x=>!p.ids.includes(x));U.run.step='more'},
  swap(v){U.run.quick=false;build(cur(),v)},redo(){const p=cur();U.run.quick=false;p.out=[];p.seen=[];build(p,'any')},limits(){U.run.quick=false;U.run.step='you'},
- uneat(){const r=U.run,p=cur();put(r.log,null);like(dish(p.dish),-.5);p.eat=null;r.log=r.at=null;p.land=p.dish;r.step='wheel';ACT.no()},
+ // Back from the final page: to the list of places if the place was chosen last, otherwise to the dish that was suggested
+ uneat(){const r=U.run,p=cur(),x=p.eat||r.place;put(r.log,null);r.log=r.at=null;if(x&&D.docs.askDeliv?.k===pkey(x))put('askDeliv',null);
+  if(!r.place&&p.eat){p.eat=null;r.page=0;r.step='places'}else{p.eat=null;p.land=p.dish;p.dish=null;r.step='wheel'}},
  change(v){const r=U.run;r.i=+v;if(r.order!=='place')cur().eat=null;r.redo=true;r.step='how'},
  copy(){const r=U.run,t=MEALS[r.meal]+'\n'+r.people.map((p,i)=>`${who(p,i)}: ${dish(p.dish).name} (${p.eat||(r.place&&p.way==='outside')?'from '+(p.eat||r.place).name:WAYS[p.way].toLowerCase()})`).join('\n');(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>toast('List copied.'),()=>toast("Copying isn't allowed here. Select the text instead."));return true},
  new(){U.edit={kind:'food',name:'',meals:['l','d'],ways:['out','deliver'],cuisine:'',price:0,place:'',recipe:''}},edit(v){const{own:_,...f}=own().find(x=>x.id===v);if(f.has)f.has=f.has.filter(x=>x!=='ga?');U.edit=f},cancel(){U.edit=null},
