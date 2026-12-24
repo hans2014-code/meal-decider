@@ -76,6 +76,14 @@ COURT_WORDS = "coffee shop,coffeeshop,kopitiam,food court,foodcourt,eating house
 HAWKER_WORDS = "hawker centre,hawker center,food centre,food center,market & food,market and food"
 
 
+# Chains that run delivery across Singapore, through their own service or the delivery apps.
+# Checked on each chain's own site, GrabFood or foodpanda in December 2026. An outlet in this list gets
+# "delivers" unless OpenStreetMap says that outlet doesn't.
+DELIVERY_CHAINS = ("McDonald's,Burger King,Pizza Hut,Domino's,Canadian Pizza,Jollibee,Subway,Popeyes,KFC,"
+                   "MOS Burger,Din Tai Fung,Ya Kun,Saizeriya,Genki Sushi,Ippudo,Tim Ho Wan")
+DELIVERY_SITES = ("foodpanda", "grab.com", "oddle", "deliveroo")
+
+
 def words(s):
     return re.sub(r"[^a-z0-9& ]", " ", s.lower())
 
@@ -234,7 +242,16 @@ def add_closures(places, rows):
             near[8:] = [sorted(spans)]
             n += 1
     print(f"Closure dates added for {n} hawker centres")
-    print(f"Delivery known for {sum(len(x) > 9 for x in places)} places: {sum(len(x) > 9 and x[9] == 1 for x in places)} deliver, {sum(len(x) > 9 and x[9] == -1 for x in places)} don't")
+
+
+def add_chain_delivery(places):
+    chains, n = [words(c).strip() for c in DELIVERY_CHAINS.split(",")], 0
+    for x in places:
+        if x[1] == "f" and not (len(x) > 9 and x[9]) and any(has(words(x[0]), c) for c in chains):
+            x[8:] = [x[8] if len(x) > 8 else [], 1]
+            n += 1
+    print(f"Delivery added for {n} outlets of chains that deliver")
+    print(f"Delivery known for {sum(len(x) > 9 and x[9] != 0 for x in places)} places: {sum(len(x) > 9 and x[9] == 1 for x in places)} deliver, {sum(len(x) > 9 and x[9] == -1 for x in places)} don't")
 
 
 def dist(a, b):
@@ -248,6 +265,7 @@ def main():
         path = ROOT / "data" / "places.json"
         out = json.loads(path.read_text(encoding="utf-8"))
         add_closures(out["places"], json.loads(Path(files[0]).read_text(encoding="utf-8"))["result"]["records"] if files else closure_rows())
+        add_chain_delivery(out["places"])
         path.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         return
     if len(files) >= 3:
@@ -305,11 +323,15 @@ def main():
         row = [name, kind, pt[0], pt[1], addr, pc if re.fullmatch(r"\d{6}", pc) else "", tags, 0]
         # OpenStreetMap's delivery tag, where someone has filled it in: 1 delivers, -1 doesn't
         dv = 1 if t.get("delivery") in ("yes", "only") else -1 if t.get("delivery") == "no" else 0
+        if not dv and (any(k.startswith("delivery:") and v not in ("no", "") for k, v in t.items())
+                       or any(site in str(t.get(k, "")).lower() for k in ("website", "contact:website", "url", "website:menu", "website:orders") for site in DELIVERY_SITES)):
+            dv = 1
         if dv:
             row += [[], dv]
         places.append(row)
 
     add_closures(places, closures)
+    add_chain_delivery(places)
     out = {
         "updated": datetime.date.today().strftime("%d %b %Y"),
         "licence": "Contains OpenStreetMap data (c) OpenStreetMap contributors, available under the Open Database Licence: https://opendatacommons.org/licenses/odbl/ . Also contains information from Hawker Centres, Dates of Hawker Centres Closure and HDB Existing Building, data.gov.sg, under the Singapore Open Data Licence v1.0: https://data.gov.sg/open-data-licence",
