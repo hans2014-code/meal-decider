@@ -24,7 +24,8 @@ button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var
 :is(button,input,textarea,a):focus-visible{outline:3px solid var(--red);outline-offset:3px}
 button.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover{filter:brightness(1.08)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px}button:disabled{opacity:.5;cursor:default}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15.5px;line-height:1.45}.about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15.5px;line-height:1.45}.askd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}.askd .row{gap:6px;flex-wrap:nowrap}.askd button{padding:6px 12px;min-height:0;font-size:14px}
+.about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -369,6 +370,7 @@ Oatmeal with fruit|b|c|2|gl da|Rolled oats, milk or water, banana or berries, ho
 Yogurt and granola|b|oc|6|da nu gl so|Yogurt, granola, fruit.\nLayer and serve.
 Ham and cheese toastie|bl|oc|5|pk da gl so|Bread, ham, cheese, butter.\nButter the outsides, fill, and fry on both sides until the cheese melts.
 Burger and fries|ld|od|12|bf gl eg da se to so ga
+Fried chicken and fries|ld|od|10|ck gl eg da so ga
 Pizza|ld|od|18|gl da to pk so ga
 Fish and chips|ld|od|14|fi gl eg da al ga
 Chicken chop|ld|od|10|ck gl da mu eg so ga
@@ -527,10 +529,16 @@ const HAWKER_WEST=new Set(['Chicken chop','Fish and chips','Spaghetti bolognese'
 // What a place probably sells. Nobody publishes menus, so hawker centres and food courts are assumed to sell the usual local dishes,
 // and any other shop only what its name suggests (worked out when the data was prepared: a dish name, or "C:" and a cuisine)
 const atHawker=d=>d.ways.includes('out')&&(LOCAL.has(d.cuisine)&&d.price<=12||HAWKER_WEST.has(d.name));
+// Vegetarian eateries (tag "V") only sell dishes without meat or seafood. Mock-meat versions of local dishes are sold there
+// and at stalls, not at ordinary restaurants of that cuisine
+const vegDish=d=>/^(Vegetarian|Vegan|Veggie|Luo han zhai)\b/.test(d.name),meatless=d=>!!d.has&&!d.has.some(h=>MEAT.includes(h)||h==='fi'||h==='sh'||h==='*');
+const sellsShop=(pl,d)=>{const byName=pl.tags.includes(d.name),byCui=!!d.cuisine&&pl.tags.includes('C:'+d.cuisine);
+  if(pl.tags.includes('V'))return meatless(d)&&(byName||byCui||vegDish(d)&&!pl.tags.some(t=>t.startsWith('C:')));
+  return byName||byCui&&!(vegDish(d)&&LOCAL.has(d.cuisine))};
 const sells=(pl,d)=>pl.k==='h'?atHawker(d):pl.k==='c'?atHawker(d)||d.ways.includes('out')&&d.price<=12&&ASIAN.has(d.cuisine)
-  :d.ways.some(w=>w!=='cook')&&(pl.tags.includes(d.name)||!!d.cuisine&&pl.tags.includes('C:'+d.cuisine));
+  :d.ways.some(w=>w!=='cook')&&sellsShop(pl,d);
 const why=(pl,d)=>pl.k==='h'?'Likely has a stall for this.':pl.k==='c'?'Likely has a stall for this.'
-  :pl.tags.includes(d.name)?`Its name mentions ${d.name.toLowerCase()}.`:`Its name suggests ${d.cuisine} food.`;
+  :pl.tags.includes('V')?'A vegetarian eatery.':pl.tags.includes(d.name)?`Known for ${d.name.toLowerCase()}.`:`Serves ${d.cuisine} food.`;
 const dist=(a,b)=>{const r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r*Math.cos((a.y+b.y)/2*r);return 6371e3*Math.hypot(dx,dy)};
 const walk=m=>Math.max(1,Math.round(m*1.3/80)); // streets aren't straight lines, so add 30%, at 80 m a minute
 const WALK=1000,FAR=4000; // dabao: up to 1 km (walking distance). Order in: 1 to 4 km, unless the person asks for the walking-distance places
@@ -594,6 +602,7 @@ const turn=()=>U.run.mode==='group'?`<p><b>${esc(who(cur(),U.run.i))}</b>, ${U.r
 const MAXN=20,groupN=()=>U.n||Math.min(MAXN,D.docs.group?.people?.length||4);
 function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   return `<div class="two home"><div class="col"><div class="hd"><h1 tabindex="-1">${f?'What do you want to eat?':'Where do you want to eat?'}</h1>${q?'<button class="quick" data-a="quick" title="Skips the wheel and picks a dish using your answers from last time">Decide for me</button>':''}</div>
+  ${(a=>a&&Date.now()-a.at>12e5?`<div class="note askd"><span>Did <b>${esc(a.name)}</b> deliver?</span><span class="row"><button data-a="deliv" data-v="yes">Yes</button><button data-a="deliv" data-v="no">No</button><button class="plain" data-a="deliv" data-v="skip" aria-label="Skip this question">Skip</button></span></div>`:'')(D.docs.askDeliv)}
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
   <fieldset><legend>Start with</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}</fieldset>
   <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Just me</b></button>
@@ -671,7 +680,9 @@ const hereToo=p=>{const x=p.eat,codes=needsOf(p).codes,m=U.run.meal;return x?dis
 const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d))};
 const openFirst=l=>[...l.filter(z=>!shutNow(z.pl)),...l.filter(z=>shutNow(z.pl))];
 // Order in: leave out places known not to deliver, and put the ones known to deliver first
-const delivFirst=l=>U.run.get!=='order'?l:[...l.filter(z=>z.pl.dv>0),...l.filter(z=>!z.pl.dv)];
+// What this household has found out is kept on the phone and counts for more than the public data
+const pkey=x=>x.name+'|'+(+x.y).toFixed(4)+','+(+x.x).toFixed(4),mine=x=>(D.docs.deliv||{})[pkey(x)]||0,dvOf=x=>mine(x)||x.dv||0;
+const delivFirst=l=>U.run.get!=='order'?l:[...l.filter(z=>mine(z.pl)>0),...l.filter(z=>!mine(z.pl)&&dvOf(z.pl)>0),...l.filter(z=>!dvOf(z.pl))];
 function candidates(){return openFirst(delivFirst(candidates0()))}
 function candidates0(){const r=U.run,l=loc(),nr=nearby();if(!l||!PLACES)return[];
   let list=PLACES.filter(pl=>!(r.gone||[]).includes(pl.name+pl.y)).map(pl=>({pl,m:dist(l,pl)})).filter(z=>nr?z.m<=WALK:z.m>WALK&&z.m<=FAR);
@@ -689,10 +700,10 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
   if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
   if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}.`:`No places turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}${c==='place'&&r.people.some(p=>p.needs.trim())?' that fit the dietary restrictions':''}.`}</p>${sw}${foot}</div>`;
   const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
-  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&z.pl.dv>0?' · <b>Delivers</b>':''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
+  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&dvOf(z.pl)>0?` · <b>${mine(z.pl)>0?'Delivered to you before':'Delivers'}</b>`:''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
   return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
-  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within 1 km. Check opening hours before you go.':(nr?'All within 1 km.':'All 1 to 4 km away.')+(list.some(z=>z.pl.dv>0)?' Places known to deliver come first.':'')}</p>
+  <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within 1 km. Check opening hours before you go.':(nr?'All within 1 km.':'All 1 to 4 km away.')+(list.some(z=>dvOf(z.pl)>0)?' Places known to deliver come first.':'')}</p>
   <ul class="list places">${page.map((z,j)=>card(z,n*4+j)).join('')}</ul>${earlier}
   <div class="row" style="justify-content:center"><button data-a="morePl">${list.length>(n+1)*4?'Show the next closest':'Start again from the closest'}</button></div>${sw}${foot}</div>`}
 
@@ -734,7 +745,7 @@ function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabinde
   <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
   <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li><li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
   <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
-  <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
+  <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
   <p>Nobody publishes menus, so the app guesses what each place sells. Some places may have closed or be missing.</p>
   <h2>Check before you eat</h2><p>What a dish contains is an estimate. If you have an allergy or need halal-certified food, ask the stall.</p>
   <p class="small soft">The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
@@ -752,6 +763,7 @@ function quickPick(){const p=cur(),pool=fit(p).filter(d=>!p.seen.includes(d.id))
 function finish(){const r=U.run;r.step='end';r.redo=false;r.log=r.log||uid('h');r.at=r.at||Date.now();
   past().slice(99).forEach(p=>put(p.id,null));
   const picks=r.people.map((p,i)=>({who:who(p,i),name:dish(p.dish).name,from:p.eat?.name||(r.place&&p.way==='outside'?r.place.name:'')}));put(r.log,{kind:'dinner',meal:r.meal,food:r.people[0].dish,name:picks[0].name,at:r.at,people:picks.length,picks});
+  const ox=r.get==='order'&&(r.mode==='solo'?r.people[0].eat:r.place);if(ox&&!dvOf(ox))put('askDeliv',{k:pkey(ox),name:ox.name,at:Date.now()});
   if(r.roomHost&&R?.role==='host'){R.final={picks:picks.map(({who,name})=>({who,name})),place:r.place?{name:r.place.name,addr:r.place.addr||'',order:r.get==='order'}:null};roomSend()}}
 
 /* ---------- Rooms: everyone chooses on their own phone ----------
@@ -837,6 +849,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
  begin(){U.welcome=false},
+ deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
  roomClose(){roomDrop();R=null;ROOMX=[]},
  roomStart(){const name=txt($('#r-name')?.value,30)||'Host';R={step:'wait',role:'host',name,meal:U.meal,members:[{id:'host',name,pick:null}],msg:'Opening the room…'};loadPeer().then(()=>hostOpen(0),()=>roomFail(NOLINK))},

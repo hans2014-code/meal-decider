@@ -62,7 +62,46 @@ OSM_CUISINE = {
     "hong_kong": "C:Hong Kong", "lebanese": "C:Middle Eastern", "turkish": "C:Middle Eastern", "kebab": "Kebab platter",
     "middle_eastern": "C:Middle Eastern", "arab": "C:Middle Eastern", "mexican": "C:Mexican", "fish_and_chips": "Fish and chips",
     "chicken_rice": "Chicken rice", "laksa": "Laksa", "satay": "Satay",
+    # values may list several dishes, comma-separated
+    "chicken": "Fried chicken and fries", "fried_chicken": "Fried chicken and fries", "wings": "Fried chicken and fries",
+    "sandwich": "Club sandwich,Egg sandwich,Chicken wrap,Grilled cheese sandwich,Tomato mozzarella sandwich",
+    "pasta": "Carbonara,Aglio olio,Spaghetti bolognese,Tomato pasta,Lasagne", "steak": "Steak", "salad": "Caesar salad,Vegan grain bowl",
+    "breakfast": "Full breakfast,Eggs Benedict,Avocado toast,Pancakes,French toast,Eggs and hash browns",
+    "brunch": "Full breakfast,Eggs Benedict,Avocado toast,Pancakes,French toast,Eggs and hash browns",
+    "pancake": "Pancakes", "waffle": "Waffles", "bagel": "Bagel with cream cheese", "poke": "Poke bowl",
+    "seafood": "Chilli crab with mantou,Black pepper crab,Cereal prawns", "dumpling": "Xiao long bao,Vegetarian dumplings",
+    "dumplings": "Xiao long bao,Vegetarian dumplings", "porridge": "Century egg porridge,Fish porridge", "congee": "Century egg porridge,Fish porridge",
+    "bak_kut_teh": "Bak kut teh", "nasi_lemak": "Nasi lemak", "roti_prata": "Roti prata", "prata": "Roti prata",
+    "biryani": "Chicken biryani,Mutton biryani,Vegetable biryani", "dosa": "Thosai,Masala thosai", "pho": "Pho", "banh_mi": "Banh mi",
+    "tex-mex": "C:Mexican", "taco": "C:Mexican", "burrito": "C:Mexican", "german": "C:Western", "spanish": "C:Western", "greek": "C:Western",
+    "mediterranean": "C:Western", "british": "C:Western", "portuguese": "C:Western", "teochew": "C:Chinese", "hokkien": "C:Chinese",
+    "hainanese": "C:Chinese", "sichuan": "C:Chinese", "szechuan": "C:Chinese", "shanghainese": "C:Chinese", "hakka": "C:Chinese",
+    "yakiniku": "C:Japanese", "yakitori": "C:Japanese", "tempura": "C:Japanese", "donburi": "C:Japanese", "soba": "C:Japanese",
+    "tonkatsu": "C:Japanese", "izakaya": "C:Japanese", "teppanyaki": "C:Japanese", "japanese_curry": "Katsu curry",
+    "korean_bbq": "Korean barbecue", "shawarma": "Chicken shawarma wrap", "falafel": "Falafel wrap", "persian": "C:Middle Eastern",
+    "moroccan": "C:Middle Eastern",
 }
+# What well-known chains sell, for outlets whose name and OpenStreetMap details don't say (name as written by words(), then dishes)
+PASTA = "Carbonara,Aglio olio,Spaghetti bolognese,Tomato pasta"
+CHAIN_TAGS = {
+    "kfc": "Fried chicken and fries", "popeyes": "Fried chicken and fries", "texas chicken": "Fried chicken and fries",
+    "arnold s": "Fried chicken and fries", "wingstop": "Fried chicken and fries", "jollibee": "Fried chicken and fries",
+    "4fingers": "Korean fried chicken", "4 fingers": "Korean fried chicken", "nene chicken": "Korean fried chicken", "bonchon": "Korean fried chicken",
+    "subway": "Club sandwich,Egg sandwich,Chicken wrap,Tomato mozzarella sandwich", "long john silver": "Fish and chips",
+    "yoshinoya": "Gyudon", "sukiya": "Gyudon", "ya kun": "Kaya toast and eggs", "toast box": "Kaya toast and eggs",
+    "killiney": "Kaya toast and eggs", "fun toast": "Kaya toast and eggs", "heavenly wang": "Kaya toast and eggs",
+    "din tai fung": "Xiao long bao,Yang chow fried rice,Dan dan noodles", "pastamania": PASTA, "saizeriya": PASTA + ",Pizza",
+    "the soup spoon": "Mushroom soup and bread", "wok hey": "Yang chow fried rice", "maki san": "Sushi",
+    "mcdonald s": "Burger and fries,Eggs and hash browns,Pancakes", "burger king": "Burger and fries", "mos burger": "Burger and fries",
+    "a&w": "Burger and fries", "shake shack": "Burger and fries", "carl s jr": "Burger and fries", "five guys": "Burger and fries",
+    "wendy s": "Burger and fries", "pizza hut": "Pizza,Margherita pizza", "domino s": "Pizza,Margherita pizza",
+    "canadian pizza": "Pizza,Margherita pizza", "pezzo": "Pizza", "sarpino s": "Pizza,Margherita pizza", "pizzaexpress": "Pizza,Margherita pizza",
+    "swensen s": "Chicken chop,Fish and chips,Spaghetti bolognese", "astons": "Steak,Chicken chop,Fish and chips,Lamb chop",
+    "collin s": "Steak,Chicken chop,Fish and chips,Lamb chop", "jack s place": "Steak,Chicken chop,Fish and chips,Lamb chop",
+    "boon tong kee": "Chicken rice", "haidilao": "Hotpot", "beauty in the pot": "Hotpot",
+}
+# Signs that a place serves only vegetarian food: it gets the tag "V"
+VEG_WORDS = "vegetarian,vegan,veggie,veg,素食,素,斋"
 # Other words places use for a dish (comma-separated). Without an entry, the dish's own name is used
 DISH_ALIASES = {
     "Roti prata": "prata", "Chicken biryani": "briyani,biryani", "Mutton biryani": "briyani,biryani", "Yong tau foo": "yong tau foo,ytf",
@@ -150,14 +189,27 @@ def tagger():
     phrases = [(ph, name) for name, _, ways in dishes if ("o" in ways or "d" in ways) and not name.lower().startswith("vegetarian")
                for ph in DISH_ALIASES.get(name, name.lower()).split(",") if len(ph) >= 4]
 
-    def tag(name, osm_cuisine=""):
-        t = words(name)
+    known = {name for name, _, _ in dishes}
+    for src in (OSM_CUISINE, CHAIN_TAGS):  # a typo here would quietly lose a dish, so say so
+        for v in src.values():
+            for d in v.split(","):
+                if not d.startswith("C:") and d not in known:
+                    print(f"Note: '{d}' is not a dish in the app")
+
+    def tag(name, osm_cuisine="", t_osm=None):
+        t, t_osm = words(name), t_osm or {}
         tags = {d for ph, d in phrases if has(t, ph)}
-        for c in re.split(r"[;,]", osm_cuisine.lower()):
-            v = OSM_CUISINE.get(c.strip().replace(" ", "_"))
-            if v:
-                tags.add(v)
+        cuisines = [c.strip().replace(" ", "_") for c in re.split(r"[;,]", osm_cuisine.lower())]
+        for c in cuisines:
+            tags.update(v for v in OSM_CUISINE.get(c, "").split(",") if v)
+        for chain, v in CHAIN_TAGS.items():
+            if has(t, chain):
+                tags.update(v.split(","))
         tags |= {"C:" + c for c, ws in CUISINE_WORDS.items() if any(has(t, w) for w in ws.split(","))}
+        tags = {x for x in tags if x.startswith("C:") or x in known}
+        if (t_osm.get("diet:vegetarian") == "only" or t_osm.get("diet:vegan") == "only" or {"vegetarian", "vegan"} & set(cuisines)
+                or any(w in name.lower() if ord(w[0]) > 127 else has(t, w) for w in VEG_WORDS.split(","))):
+            tags.add("V")
         return sorted(tags)
     return tag
 
@@ -294,7 +346,7 @@ def main():
         if pt and re.fullmatch(r"\d{5,6}", pc):
             pcs.setdefault(pc.zfill(6), pt)
 
-    seen, court = set(), COURT_WORDS.split(",")
+    seen, court, left_out = set(), COURT_WORDS.split(","), {}
     for e in osm.get("elements", []):
         t = e.get("tags") or {}
         y, x = e.get("lat") or (e.get("center") or {}).get("lat"), e.get("lon") or (e.get("center") or {}).get("lon")
@@ -310,8 +362,9 @@ def main():
         if t.get("amenity") == "food_court" or any(has(n, w) for w in court):
             kind, tags = "c", []
         else:
-            kind, tags = "f", tag(name, t.get("cuisine", ""))
+            kind, tags = "f", tag(name, t.get("cuisine", ""), t)
             if not tags:
+                left_out[name] = left_out.get(name, 0) + 1
                 continue
         key = (n, round(y, 3), round(x, 3))
         if key in seen:
@@ -330,6 +383,8 @@ def main():
             row += [[], dv]
         places.append(row)
 
+    print(f"Left out {sum(left_out.values())} places because nothing says what they sell. Most common: "
+          + ", ".join(f"{k} ({v})" for k, v in sorted(left_out.items(), key=lambda kv: -kv[1])[:60]))
     add_closures(places, closures)
     add_chain_delivery(places)
     out = {
