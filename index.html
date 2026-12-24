@@ -522,7 +522,7 @@ const shutNow=x=>(x.shut||[]).find(([a,b])=>a<=sgDay()&&sgDay()<=b);
 const shutSoon=x=>(x.shut||[]).find(([a])=>a>sgDay()&&a<=sgDay(7));
 const shutNote=x=>{const n=shutNow(x),s=shutSoon(x);return n?`<p class="note small" style="margin:6px 0"><b>Closed today</b> for cleaning or repairs${n[1]>sgDay()?', until '+nice(n[1]):''}, by NEA's schedule.</p>`:s?`<p class="small soft">Closed for cleaning ${s[0]===s[1]?'on '+nice(s[0]):'from '+nice(s[0])+' to '+nice(s[1])}.</p>`:''};
 const kind=x=>KINDS[x.k]+(x.stalls?` · ${x.stalls} food stalls`:'');
-fetch('data/places.json').then(r=>r.json()).then(j=>{DATA_DATE=j.updated||'';PLACES=j.places.map(([name,k,y,x,addr,pc,tags,stalls,shut,dv])=>({name,k,y,x,addr,pc:String(pc||''),tags:tags||[],stalls:stalls||0,shut:shut||[],dv:dv||0}));PCS=(j.pcs||[]).map(([pc,y,x])=>({pc:String(pc),y,x})).concat(PLACES.filter(p=>p.pc));if(U.run||U.view==='about')render()})
+fetch('data/places.json').then(r=>r.json()).then(j=>{DATA_DATE=j.updated||'';PLACES=j.places.map(([name,k,y,x,addr,pc,tags,stalls,shut,dv,oh])=>({name,k,y,x,addr,pc:String(pc||''),tags:tags||[],stalls:stalls||0,shut:shut||[],dv:dv||0,oh:oh||''}));PCS=(j.pcs||[]).map(([pc,y,x])=>({pc:String(pc),y,x})).concat(PLACES.filter(p=>p.pc));if(U.run||U.view==='about')render()})
   .catch(()=>{PLACES=[];if(U.run)render()});
 const LOCAL=new Set(['Chinese','Malay','Indian','Peranakan']),ASIAN=new Set(['Japanese','Korean','Thai','Indonesian','Taiwanese','Vietnamese','Hong Kong']);
 const HAWKER_WEST=new Set(['Chicken chop','Fish and chips','Spaghetti bolognese','Aglio olio','Lamb chop','Burger and fries']);
@@ -678,7 +678,35 @@ const nearby=()=>U.run.get==='dabao'||!!U.run.near;
 const eatable=p=>{const{codes}=needsOf(p),m=U.run.meal;return dishes().filter(d=>d.meals.includes(m)&&can(d,'outside')&&safe(d,codes))};
 const hereToo=p=>{const x=p.eat,codes=needsOf(p).codes,m=U.run.meal;return x?dishes().filter(d=>d.id!==p.dish&&!p.out.includes(d.id)&&d.meals.includes(m)&&can(d,'outside')&&!(p.budget&&cost(d,'outside')>p.budget)&&safe(d,codes)&&sells(x,d)):[]};
 const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d))};
-const openFirst=l=>[...l.filter(z=>!shutNow(z.pl)),...l.filter(z=>shutNow(z.pl))];
+// Opening hours come from OpenStreetMap in its own notation. Only the common forms are read; anything else counts as unknown
+const OHDAYS=['mo','tu','we','th','fr','sa','su'];
+function hoursTable(s){s=String(s||'').trim().toLowerCase();if(!s)return null;
+  const week=OHDAYS.map(()=>null);
+  for(let rule of s.split(';')){rule=rule.trim();if(!rule)continue;
+    const m=rule.match(/^((?:(?:mo|tu|we|th|fr|sa|su|ph)(?:\s*-\s*(?:mo|tu|we|th|fr|sa|su))?\s*,?\s*)*)(.*)$/);
+    const dayPart=m[1].trim().replace(/,$/,''),rest=m[2].trim();let days=[];
+    if(!dayPart)days=[0,1,2,3,4,5,6];
+    else for(const tok of dayPart.split(',')){const t=tok.trim();if(!t||t==='ph')continue;
+      const[a,b]=t.split('-').map(x=>OHDAYS.indexOf(x.trim()));if(a<0||b!==undefined&&b<0)return null;
+      if(b===undefined)days.push(a);else for(let i=a;;i=(i+1)%7){days.push(i);if(i===b)break}}
+    if(!days.length)continue; // a rule for public holidays only
+    let spans=[];
+    if(rest==='24/7'||rest==='00:00-24:00')spans=[[0,1440]];
+    else if(rest!=='off'&&rest!=='closed')for(const t of rest.split(',')){const k=t.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);if(!k)return null;
+      const a=+k[1]*60+ +k[2];let b=+k[3]*60+ +k[4];if(a>1440||b>1440||+k[2]>59||+k[4]>59)return null;if(b<=a)b+=1440;spans.push([a,b])}
+    for(const d of days)week[d]=spans}
+  return week.every(d=>d===null)?null:week.map(d=>d||[])}
+// Whether a place is open at day d (0 is Monday) and minute m of the day
+function openAt(w,d,m){for(const[,b]of w[(d+6)%7])if(b>1440&&m<b-1440)return{open:true,until:b-1440};
+  for(const[a,b]of w[d])if(m>=a&&m<b)return{open:true,until:b%1440,allDay:a===0&&b===1440&&w[(d+1)%7].some(([x])=>x===0)};
+  const next=w[d].map(([a])=>a).filter(a=>a>m).sort((p,q)=>p-q)[0];return{open:false,next:next??null}}
+const clock=m=>{const h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+(mm?':'+String(mm).padStart(2,'0'):'')+(h<12?' am':' pm')};
+const sgClock=()=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Singapore',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),g=t=>p.find(x=>x.type===t).value;
+  return{d:OHDAYS.indexOf(g('weekday').slice(0,2).toLowerCase()),m:+g('hour')%24*60+ +g('minute')}};
+const openState=x=>{if(!x.oh)return null;if(x.ohT===undefined)x.ohT=hoursTable(x.oh);if(!x.ohT)return null;const{d,m}=sgClock();return d<0?null:openAt(x.ohT,d,m)};
+const hoursNote=x=>{const s=openState(x);return!s?'':s.open?`<p class="small soft">${s.allDay?'Open 24 hours':'Open until '+clock(s.until)}</p>`:`<p class="small"><b>Closed now</b>${s.next!=null?', opens '+clock(s.next):''}</p>`};
+const closedNow=x=>!!shutNow(x)||openState(x)?.open===false;
+const openFirst=l=>[...l.filter(z=>!closedNow(z.pl)),...l.filter(z=>closedNow(z.pl))];
 // Order in: leave out places known not to deliver, and put the ones known to deliver first
 // What this household has found out is kept on the phone and counts for more than the public data
 const pkey=x=>x.name+'|'+(+x.y).toFixed(4)+','+(+x.x).toFixed(4),mine=x=>(D.docs.deliv||{})[pkey(x)]||0,dvOf=x=>mine(x)||x.dv||0;
@@ -700,7 +728,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
   if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
   if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}.`:`No places turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}${c==='place'&&r.people.some(p=>p.needs.trim())?' that fit the dietary restrictions':''}.`}</p>${sw}${foot}</div>`;
   const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
-  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&dvOf(z.pl)>0?` · <b>${mine(z.pl)>0?'Delivered to you before':'Delivers'}</b>`:''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
+  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&dvOf(z.pl)>0?` · <b>${mine(z.pl)>0?'Delivered to you before':'Delivers'}</b>`:''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}${hoursNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
   return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
   <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within 1 km. Check opening hours before you go.':(nr?'All within 1 km.':'All 1 to 4 km away.')+(list.some(z=>dvOf(z.pl)>0)?' Places known to deliver come first.':'')}</p>
@@ -711,7 +739,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
 function links(d,p){if(p.way!=='cook'||d.recipe)return '';
   const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
   return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
-const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}
+const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||'')+' Singapore')}" target="_blank" rel="noopener">Directions</a></div>`:''}</div>`:'';
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
@@ -745,7 +773,7 @@ function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabinde
   <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
   <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li><li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
   <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
-  <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
+  <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB, and OpenStreetMap for other addresses.</li><li>Opening hours: OpenStreetMap, where someone has added them. They may differ on public holidays.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
   <p>Nobody publishes menus, so the app guesses what each place sells. Some places may have closed or be missing.</p>
   <h2>Check before you eat</h2><p>What a dish contains is an estimate. If you have an allergy or need halal-certified food, ask the stall.</p>
   <p class="small soft">The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
@@ -870,7 +898,11 @@ const ACT={
   if(!PLACES){r.locErr='The list of places is still loading. Try again in a moment.';return}
   if(!PLACES.length){r.locErr="The list of places hasn't been downloaded yet. On GitHub, run the Update eatery data action once, then reload this page.";return}
   const g=locate(pc);if(!g){r.locErr="That postal code wasn't found. Check it and try again.";return}
-  put('loc',{kind:'loc',pc,y:g.y,x:g.x,rough:g.rough});r.page=0;r.step='places'},
+  const done=g=>{put('loc',{kind:'loc',pc,y:g.y,x:g.x,rough:g.rough});r.page=0;r.step='places'};
+  if(!g.rough)return done(g);
+  // Not an HDB block: look in the fuller list for that postal sector, which is only fetched when it's needed
+  r.locating=true;const end=h=>{if(U.run!==r||!r.locating)return;r.locating=false;if(r.step!=='loc')return;done(h||g);render()},t=setTimeout(()=>end(),6000);
+  fetch(`data/pc/${pc.slice(0,2)}.json`).then(x=>x.ok?x.json():null).then(j=>{clearTimeout(t);const v=j&&j[pc.slice(2)];end(Array.isArray(v)&&isFinite(v[0])&&isFinite(v[1])?{y:+v[0],x:+v[1],rough:false}:null)}).catch(()=>{clearTimeout(t);end()})},
  morePl(){const r=U.run;r.page=candidates().length>((r.page||0)+1)*4?(r.page||0)+1:0},
  pickPlace(v){const r=U.run,z=candidates()[+v];if(!z)return;const x={...z.pl,m:Math.round(z.m)};
   if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.people.forEach(p=>p.way='outside');r.step='you'}},

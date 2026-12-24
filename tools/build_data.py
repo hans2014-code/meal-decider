@@ -34,6 +34,13 @@ area["ISO3166-1"="SG"][admin_level=2]->.sg;
 nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"](area.sg);
 out center tags;"""
 
+# Every address in OpenStreetMap that has a postal code, as a small table. The HDB list only covers HDB blocks,
+# so this is what places private homes, condominiums and offices accurately.
+PC_QUERY = """[out:csv("addr:postcode",::lat,::lon;false)][timeout:300];
+area["ISO3166-1"="SG"][admin_level=2]->.sg;
+nwr["addr:postcode"](area.sg);
+out center;"""
+
 # Words in a place's name that suggest a cuisine (comma-separated, so phrases can have spaces)
 CUISINE_WORDS = {
     "Japanese": "japanese,japan,izakaya,yakitori,yakiniku,teppanyaki,omakase",
@@ -268,6 +275,44 @@ def get_osm():
     raise SystemExit("Every OpenStreetMap server was busy. Nothing was changed; try running the update again later.")
 
 
+def write_postcodes():
+    """Saves data/pc/NN.json, one small file for each postal sector (the first two digits), which the app only
+    loads when someone types a postal code that the HDB list doesn't have. If the download fails, the old files stay."""
+    body, text = urllib.parse.urlencode({"data": PC_QUERY}).encode(), ""
+    for url in OVERPASS:
+        try:
+            req = urllib.request.Request(url, data=body, headers={"User-Agent": "meal-decider/1.0 (github.com/hans2014-code/meal-decider)"})
+            with urllib.request.urlopen(req, timeout=400) as r:
+                text = r.read().decode("utf-8", "replace")
+            if text.count("\n") > 20000:
+                break
+            print(f"{url} sent too few postal codes ({text.count(chr(10))} lines)")
+        except Exception as e:
+            print(f"{url} failed for postal codes: {e}")
+        time.sleep(20)
+    found = {}
+    for line in text.split("\n"):
+        f = line.split("\t")
+        if len(f) == 3 and re.fullmatch(r"\d{6}", f[0].strip()):
+            try:
+                y, x = float(f[1]), float(f[2])
+            except ValueError:
+                continue
+            if 1.1 < y < 1.5 and 103.5 < x < 104.2:
+                found.setdefault(f[0].strip(), []).append((y, x))
+    if len(found) < 20000:
+        print(f"Only {len(found)} postal codes came back, so the postal code files were left as they are")
+        return
+    sectors = {}
+    for pc, pts in found.items():
+        sectors.setdefault(pc[:2], {})[pc[2:]] = [round(sum(p[0] for p in pts) / len(pts), 5), round(sum(p[1] for p in pts) / len(pts), 5)]
+    folder = ROOT / "data" / "pc"
+    folder.mkdir(parents=True, exist_ok=True)
+    for sec, codes in sectors.items():
+        (folder / f"{sec}.json").write_text(json.dumps(dict(sorted(codes.items())), separators=(",", ":")), encoding="utf-8")
+    print(f"Saved {len(found)} postal codes from OpenStreetMap in {len(sectors)} sector files")
+
+
 def data_gov(dataset_id):
     for _ in range(10):
         j = get_json(f"https://api-open.data.gov.sg/v1/public/api/datasets/{dataset_id}/poll-download")
@@ -325,9 +370,10 @@ def add_chain_delivery(places):
     chains, n = [words(c).strip() for c in DELIVERY_CHAINS.split(",")], 0
     for x in places:
         if x[1] == "f" and not (len(x) > 9 and x[9]) and any(has(words(x[0]), c) for c in chains):
-            x[8:] = [x[8] if len(x) > 8 else [], 1]
+            x[8:10] = [x[8] if len(x) > 8 else [], 1]
             n += 1
     print(f"Delivery added for {n} outlets of chains that deliver")
+    print(f"Opening hours known for {sum(len(x) > 10 for x in places)} places")
     print(f"Delivery known for {sum(len(x) > 9 and x[9] != 0 for x in places)} places: {sum(len(x) > 9 and x[9] == 1 for x in places)} deliver, {sum(len(x) > 9 and x[9] == -1 for x in places)} don't")
 
 
@@ -404,8 +450,9 @@ def main():
         if not dv and (any(k.startswith("delivery:") and v not in ("no", "") for k, v in t.items())
                        or any(site in str(t.get(k, "")).lower() for k in ("website", "contact:website", "url", "website:menu", "website:orders") for site in DELIVERY_SITES)):
             dv = 1
-        if dv:
-            row += [[], dv]
+        oh = " ".join(str(t.get("opening_hours", "")).split())
+        if dv or oh:
+            row += [[], dv] + ([oh] if 0 < len(oh) <= 120 else [])
         places.append(row)
 
     print(f"Left out {sum(left_out.values())} places because nothing says what they sell. Most common: "
@@ -424,6 +471,8 @@ def main():
     print(f"{len(places)} places: {kinds['h']} hawker centres, {kinds['c']} coffee shops and food courts, {kinds['f']} restaurants and other shops; {len(out['pcs'])} postal codes")
     if "--test" not in sys.argv and (kinds["h"] < 50 or kinds["f"] < 500 or len(out["pcs"]) < 5000):
         raise SystemExit("That is far fewer than expected, so places.json may be wrong. Check the downloads before using it.")
+    if len(files) < 3:
+        write_postcodes()
 
 
 if __name__ == "__main__":
