@@ -25,7 +25,7 @@ button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var
 button.go,.btn.go{background:var(--red);border-color:var(--red);color:var(--onred);font-size:17px;font-weight:800;padding:9px 22px}button.go:hover,.btn.go:hover{filter:brightness(1.08);background:var(--red)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px}button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.soft{color:var(--soft)}.small{font-size:15.5px;line-height:1.45}.askd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}.askd .row{gap:6px;flex-wrap:nowrap}.askd button{padding:6px 12px;min-height:0;font-size:14px}
-.about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
+.about a{color:inherit;font-weight:600}.about ul{margin:0;padding-left:20px;display:grid;gap:6px}.about h2{margin:6px 0 -6px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -98,6 +98,9 @@ const tally=name=>{if(!SETTINGS.counter)return;if(!tallyOn){tallyQ.push(name);re
 if(/^[a-z0-9-]{1,60}$/i.test(SETTINGS.counter)){window.goatcounter={no_onload:true};const t=document.createElement('script');t.async=true;t.src='https://gc.zgo.at/count.js';
   t.dataset.goatcounter=`https://${SETTINGS.counter}.goatcounter.com/count`;t.onload=()=>{tallyOn=true;tallyQ.splice(0).forEach(tally)};document.head.append(t);tally('visit')}
 const $=s=>document.querySelector(s),app=$('#app');
+// Using it as an app: the Android app is a shell around this site, and browsers can also install the site itself
+const APK='https://github.com/hans2014-code/meal-decider/releases/download/android/meal-decider.apk';
+let installEvt=null;const inApp=()=>!!window.Capacitor||matchMedia('(display-mode: standalone)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -786,6 +789,7 @@ function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabinde
   <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
   <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li>${SETTINGS.counter?'<li>The app counts visits and decisions through GoatCounter, without cookies. It never records what you chose, where you are, or who you are.</li>':''}${/^https:/.test(SETTINGS.orderLink)?'<li>The order button is a referral link: Meal decider may earn a small fee if you order through it.</li>':''}<li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
   <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
+  ${inApp()?'':`<h2>Get the app</h2><ul><li><b>Android:</b> <a href="${APK}">download the app</a>, open the file and allow the install.</li>${installEvt?'<li>Or <button class="plain" data-a="install" style="padding:0;min-height:0;display:inline">install it from this browser</button>.</li>':''}<li><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.</li></ul>`}
   <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB, and OpenStreetMap for other addresses.</li><li>Opening hours: OpenStreetMap, where someone has added them. They may differ on public holidays.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
   <p>Nobody publishes menus, so the app guesses what each place sells. Some places may have closed or be missing.</p>
   <h2>Check before you eat</h2><p>What a dish contains is an estimate. If you have an allergy or need halal-certified food, ask the stall.</p>
@@ -863,7 +867,7 @@ function viewRoom(){const g=R.role==='guest';
 /* ---------- Welcome: the first thing people see when they open the link ---------- */
 function viewWelcome(){return `<div class="hello"><span></span><div><h1 tabindex="-1">Meal decider</h1><p class="lead">Can't decide what to eat?</p></div>
   ${stage(plate('<svg class="mini" viewBox="0 0 200 200" aria-hidden="true"><g class="turn"><path d="M100 100L100.0 8.0A92 92 0 0 1 165.1 34.9Z" fill="#c9281a"/><path d="M100 100L165.1 34.9A92 92 0 0 1 192.0 100.0Z" fill="#fffaf0"/><path d="M100 100L192.0 100.0A92 92 0 0 1 165.1 165.1Z" fill="#2b1030"/><path d="M100 100L165.1 165.1A92 92 0 0 1 100.0 192.0Z" fill="#ff9f1c"/><path d="M100 100L100.0 192.0A92 92 0 0 1 34.9 165.1Z" fill="#c9281a"/><path d="M100 100L34.9 165.1A92 92 0 0 1 8.0 100.0Z" fill="#fffaf0"/><path d="M100 100L8.0 100.0A92 92 0 0 1 34.9 34.9Z" fill="#2b1030"/><path d="M100 100L34.9 34.9A92 92 0 0 1 100.0 8.0Z" fill="#ff9f1c"/></g><circle cx="100" cy="100" r="16" fill="#fffdf7" stroke="#2b1030" stroke-width="4"/><path d="M100 2l11 22h-22z" fill="#2b1030" stroke="#fffdf7" stroke-width="2"/></svg>'))}
-  <button class="go big" data-a="begin">Start</button><span></span></div>`}
+  <button class="go big" data-a="begin">Start</button>${installEvt&&!inApp()?'<button class="plain" data-a="install">Install as an app</button>':''}<span></span></div>`}
 
 /* ---------- Drawing and events ---------- */
 const fitScreen=()=>{const e=document.documentElement,z=innerWidth<600?1:Math.min(1.12,innerWidth/520),h=innerHeight/z;e.style.setProperty('--z',z);e.style.setProperty('--h',h+'px');e.classList.toggle('short',h<842)};
@@ -891,6 +895,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null},
  begin(){U.welcome=false;tally('start')},
+ install(){const e=installEvt;if(!e)return;installEvt=null;tally('install-tap');e.prompt()},
  orderTap(){tally('order-tap');return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
@@ -986,6 +991,7 @@ const start=d=>{let s=d?.now;if(!s)try{s=JSON.parse(sessionStorage.getItem(KEY+'
   const q=new URLSearchParams(location.search).get('room');if(q&&/^[A-Za-z]{4}$/.test(q)){R={step:'setup',name:'',code:q.toUpperCase(),msg:''};U.view='decide';U.run=null;U.welcome=false;history.replaceState(null,'',location.pathname)}
   try{render()}catch{U={...U,run:null,edit:null};render()}};
 start();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!U.run)render()});addEventListener('appinstalled',()=>{installEvt=null;tally('installed');if(!U.run)render()});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
