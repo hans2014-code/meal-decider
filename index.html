@@ -752,8 +752,9 @@ function links(d,p){if(p.way!=='cook'||d.recipe)return '';
 // Order in: a way out to a delivery app. With a referral link set, the app says that it may earn from the order
 const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink);
   return `<div class="row"><a class="btn go" data-a="orderTap" target="_blank" rel="noopener${go?' sponsored':''}" href="${esc(go?SETTINGS.orderLink:'https://www.google.com/search?q='+encodeURIComponent(x.name+' Singapore food delivery'))}">${esc(go&&SETTINGS.orderLabel||'Find it on a delivery app')}</a></div>${go?'<p class="small soft">Meal decider may earn a small fee if you order through this link.</p>':''}`};
+// Directions go to the place's exact spot on the map, not a search by name. No starting point is sent: the maps app uses where the phone is
 const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
-  ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||'')+' Singapore')}" target="_blank" rel="noopener">Directions</a></div>`:''}</div>`:'';
+  ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${(+x.y).toFixed(6)}%2C${(+x.x).toFixed(6)}&travelmode=walking" target="_blank" rel="noopener">Walking directions</a></div>`:''}</div>`:'';
 const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
