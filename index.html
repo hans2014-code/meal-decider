@@ -590,15 +590,19 @@ function fit(p){
   const {codes}=needsOf(p),recent=new Set(p.fresh&&hasVariety()?solo().filter(x=>Date.now()-x.at<3*864e5).map(x=>x.name.toLowerCase()):[]);
   const pl=U.run.place;return dishes().filter(d=>d.meals.includes(U.run.meal)&&(!pl||sells(pl,d))&&can(d,p.way)&&!(p.budget&&cost(d,p.way)>p.budget)&&!recent.has(d.name.toLowerCase())&&safe(d,codes))}
 const unsure=p=>{const{codes}=needsOf(p);return codes.size?own().filter(d=>(!d.has||d.has.includes('ga?'))&&!safe({...d,has:undefined},codes)&&!d.has?.some(h=>codes.has(h))).length:0};
-const inCui=(d,c)=>c==='any'||(c==='mine'?d.own:d.cuisine===c);
+// Cuisines: a person can pick several. 'any' (or nothing picked) means all of them
+const cuis=c=>{const a=[].concat(c||'any').filter(Boolean);return a.length&&!a.includes('any')?a:['any']};
+const inCui=(d,c)=>{const a=cuis(c);return a[0]==='any'||a.some(k=>k==='mine'?d.own:d.cuisine===k)};
 const cuisines=list=>{const o=[];if(list.some(d=>d.own))o.push(['mine','My dishes',list.filter(d=>d.own).length]);for(const c of new Set([...Object.keys(MENU),...list.map(d=>d.cuisine)]))if(c)o.push([c,c,list.filter(d=>d.cuisine===c).length]);return o};
 const facts=(d,p)=>[p?WAYS[p.way]:Object.keys(WAYS).filter(w=>can(d,w)).map((w,i)=>i?WAYS[w].toLowerCase():WAYS[w]).join(' or '),d.price?'about $'+cost(d,p?.way):''].filter(Boolean).join(', ');
 
 /* ---------- Screens ---------- */
 // U is everything on screen that isn't saved yet. run: {mode, meal, people, i (whose turn), step, redo, log}
-const hour=new Date().getHours();
+// The meal people most likely want at this time on their phone's clock. They can still tap another; that choice then holds for an hour
+const mealNow=()=>{const h=new Date().getHours();return h<4?'d':h<11?'b':h<16?'l':'d'};
+const autoMeal=()=>{if(!U.run&&!R&&!(U.mealAt&&Date.now()-U.mealAt<36e5))U.meal=mealNow()};
 let R=null,NET=null,ROOMX=[]; // a room for deciding on separate phones: R is what's shown, NET the live connection, ROOMX dishes only another phone has
-let U={welcome:true,view:'decide',meal:hour<11?'b':hour<16?'l':'d',n:0,run:null,edit:null};
+let U={welcome:true,view:'decide',meal:mealNow(),mealAt:0,n:0,run:null,edit:null};
 const cur=()=>U.run.people[U.run.i];
 const mealName=()=>MEALS[U.run?U.run.meal:U.meal].toLowerCase();
 const who=(p,i)=>p.name.trim()||'Person '+(i+1);
@@ -642,7 +646,7 @@ function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).le
   return `<div class="two ask"><div class="col">${turn()}<h1 tabindex="-1">What are you in the mood for?</h1>
   ${U.run.place?`<p class="note">Dishes ${esc(U.run.place.name)} probably sells.</p>`:`<fieldset class="grow"><legend>Home-cooked or outside food?</legend>${tiles('way',WAYS,[p.way])}</fieldset>`}
   <fieldset class="grow"><legend>What's the most you'd spend?</legend>${tiles('budget',BUDGETS,[p.budget],'five')}</fieldset>
-  <fieldset class="grow" style="flex-grow:4"><legend>Which cuisine do you feel like?</legend>${tiles('cui',[['any','Any cuisine'],...cuisines(list).filter(([k,,c])=>c||!U.run.place||p.cui===k).map(([k,t,c])=>[k,t,!c&&p.cui!==k])],[p.cui],'flow')}</fieldset>
+  <fieldset class="grow" style="flex-grow:4"><legend>Which cuisines? Pick one or more.</legend>${tiles('cui',[['any','Any cuisine'],...cuisines(list).filter(([k,,c])=>c||!U.run.place||cuis(p.cui).includes(k)).map(([k,t,c])=>[k,t,!c&&!cuis(p.cui).includes(k)])],cuis(p.cui),'flow')}</fieldset>
   ${hasVariety()?`<fieldset><legend>Variety</legend><button data-a="fresh" aria-pressed="${p.fresh}">Skip what I ate in the last 3 days</button></fieldset>`:''}
   ${n?'':U.run.place?'<p class="note">Nothing here fits yet. Try a higher budget or another cuisine, or choose another eatery.</p><div class="row"><button data-a="otherPlace">Choose another eatery</button></div>':'<p class="note">Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.</p>'}
   ${u?`<p class="small soft">${u} of your own dishes ${u===1?'is':'are'} left out because you haven't said what's in ${u===1?'it':'them'}. You can fill that in under My dishes.</p>`:''}</div>
@@ -668,7 +672,7 @@ function viewWheel(){const p=cur();
 
 function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
   return `<div class="mid" style="max-width:960px">${turn()}<h1 tabindex="-1">${cs.length||rest.length?'Want to consider another cuisine?':"That's every dish that fits"}</h1><p>${cs.length?(p.ids.length?'Pick one for a fresh wheel.':'You turned down everything on that wheel. Pick a cuisine for a fresh one.'):'You can bring back the ones you turned down, or change your budget and other choices.'}</p>
-  ${cs.length?`<div class="tiles ways flow" style="width:100%">${cs.map(([k,t,c])=>`<button data-a="swap" data-v="${esc(k)}"><b>${k===p.cui?'More '+esc(t):esc(t)}</b><span>${c} ${c===1?'dish':'dishes'}</span></button>`).join('')}</div>`:''}
+  ${cs.length?`<div class="tiles ways flow" style="width:100%">${cs.map(([k,t,c])=>`<button data-a="swap" data-v="${esc(k)}"><b>${cuis(p.cui).includes(k)?'More '+esc(t):esc(t)}</b><span>${c} ${c===1?'dish':'dishes'}</span></button>`).join('')}</div>`:''}
   <div class="row">${rest.length?'<button class="go" data-a="swap" data-v="any">Surprise me</button>':''}${p.out.length?'<button data-a="redo">Bring back turned-down dishes</button>':''}<button data-a="limits">Change my choices</button></div>${quit}</div>`}
 
 /* ---------- Finding a place: dabao or order in, postal code, then the closest places ---------- */
@@ -799,7 +803,7 @@ function viewPast(){const t=Object.keys(taste()).length,p=past();
   return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Meals you settle on show up here.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
 
 /* ---------- Moving through the steps ---------- */
-function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=c;p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
+function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=cuis(c);p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
 function remember(){const r=U.run;if(r.mode==='solo')put('me',{kind:'me',...keepFields(cur()),fresh:cur().fresh});else{const old=D.docs.group?.people||[];put('group',{kind:'group',people:[...r.people.map(keepFields),...old.slice(r.people.length).map(p=>keepFields(person(p)))]})}}
 function advance(){const r=U.run;if(r.redo||r.i===r.people.length-1)finish();else{r.i++;r.step='you'}}
 // Decide for me: one dish at a time, picked from the saved answers, favourites more likely
@@ -891,9 +895,9 @@ const remove=(id,msg)=>{const old=D.docs[id];put(id,null);toast(msg,()=>put(id,o
 
 const ACT={
  tab(v){U.view=v;U.edit=null;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)},
- meal(v){U.meal=v},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
+ meal(v){U.meal=v;U.mealAt=Date.now()},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
- home(){U.run=null},
+ home(){U.run=null;autoMeal()},
  begin(){U.welcome=false;tally('start')},
  orderTap(v){tally('order-tap');try{navigator.clipboard?.writeText(v||'')?.catch(()=>{})}catch{}return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
@@ -946,7 +950,7 @@ const ACT={
   if(r.order==='place')return ACT.otherPlace();if(solo)cur().eat=null;else r.place=null;r.step='places'},
  otherPlace(){const r=U.run;r.place=null;r.people.forEach(p=>{p.dish=p.land=p.eat=null;p.ids=[];p.seen=[];p.out=[]});r.i=0;r.page=0;r.step='places'},
  toOrder(){const r=U.run;r.get='order';r.near=true;r.page=0},toNear(){U.run.near=true;U.run.page=0},toFar(){U.run.near=false;U.run.page=0},toDabao(){const r=U.run;r.get='dabao';r.near=false;r.page=0},
- way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){cur().cui=v},fresh(){cur().fresh=!cur().fresh},
+ way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){const p=cur(),a=cuis(p.cui).filter(k=>k!=='any');p.cui=v==='any'?['any']:cuis(a.includes(v)?a.filter(k=>k!==v):[...a,v])},fresh(){cur().fresh=!cur().fresh},
  toWheel(){const p=cur();remember();p.seen=[...p.out];build(p,p.cui)},
  spin(){const p=cur(),r=U.run,n=p.ids.length,ids=p.ids,i=Math.max(0,ids.indexOf(wpick(ids.map(dish)).id)),st=360/n;
   document.querySelectorAll('[data-a=spin]').forEach(b=>{b.disabled=true;b.textContent='Spinning…'});
@@ -990,8 +994,10 @@ const start=d=>{let s=d?.now;if(!s)try{s=JSON.parse(sessionStorage.getItem(KEY+'
   if(s?.view){U={...U,...s};if(U.run)U.run.people=U.run.people.map(person)}else if(/^#(decide|dishes|past|about)$/.test(location.hash))U.view=location.hash.slice(1);
   if(U.run?.locating)U.run.locating=false;if(U.run?.room||U.run?.roomHost)U.run=null;
   const q=new URLSearchParams(location.search).get('room');if(q&&/^[A-Za-z]{4}$/.test(q)){R={step:'setup',name:'',code:q.toUpperCase(),msg:''};U.view='decide';U.run=null;U.welcome=false;history.replaceState(null,'',location.pathname)}
+  autoMeal();
   try{render()}catch{U={...U,run:null,edit:null};render()}};
 start();
+addEventListener('visibilitychange',()=>{if(!document.hidden&&!U.run&&!R&&U.view==='decide'){const m=U.meal;autoMeal();if(m!==U.meal)render()}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>

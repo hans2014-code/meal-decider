@@ -1,5 +1,5 @@
 // Keeps the app and its data on the phone so it opens offline. Bump VERSION whenever any file changes.
-const VERSION='meal-decider-26',FILES=['./','index.html','manifest.webmanifest','data/places.json','icons/icon-192.png','icons/icon-512.png'];
+const VERSION='meal-decider-27',FILES=['./','index.html','manifest.webmanifest','data/places.json','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // The page itself: always try the internet first, so a new version shows the next time the app opens.
