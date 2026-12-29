@@ -27,3 +27,7 @@ Everything a person enters (dietary restrictions, dishes, past meals, postal cod
 When you change any file, also change `VERSION` at the top of `sw.js` (for example `meal-decider-2`), so phones that installed the app pick up the new version.
 
 This is an independent project and isn't connected to or endorsed by any government agency.
+
+## Font
+
+The app uses the Gabarito typeface, stored in `fonts/` under the SIL Open Font License (see `fonts/gabarito-LICENSE.txt`).
