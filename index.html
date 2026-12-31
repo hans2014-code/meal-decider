@@ -17,7 +17,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Gabarito,"Trebuchet MS",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Gabarito,"PingFang SC","Noto Sans SC","Microsoft YaHei","Trebuchet MS",sans-serif;overflow-x:clip}
 h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.05;font-weight:800;text-wrap:balance}h1:focus{outline:0}h2{font-size:21px;line-height:1.2;font-weight:800}
 button,input,textarea,select{font:inherit;color:inherit}input,textarea{width:100%;padding:11px 13px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
 button,.btn{min-height:44px;padding:7px 14px;font-size:16px;border:2px solid var(--ink);border-radius:12px;background:transparent;font-weight:600;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
@@ -86,6 +86,7 @@ label.big{display:grid;gap:11px;font-weight:800;font-size:19px}label.big input,l
 <header><nav aria-label="Sections"><button data-a="tab" data-v="decide">Decide</button><button data-a="tab" data-v="dishes">My dishes</button><button data-a="tab" data-v="past">Past meals</button><button data-a="tab" data-v="about">About</button></nav><span id="saved" role="status"></span></header>
 <main id="app"></main>
 <div id="toast" role="status" hidden></div>
+<script src="lang-zh.js"></script>
 <script>
 {
 /* ---------- Settings to fill in later ----------
@@ -99,6 +100,50 @@ const tally=name=>{if(!SETTINGS.counter)return;if(!tallyOn){tallyQ.push(name);re
 if(/^[a-z0-9-]{1,60}$/i.test(SETTINGS.counter)){window.goatcounter={no_onload:true};const t=document.createElement('script');t.async=true;t.src='https://gc.zgo.at/count.js';
   t.dataset.goatcounter=`https://${SETTINGS.counter}.goatcounter.com/count`;t.onload=()=>{tallyOn=true;tallyQ.splice(0).forEach(tally)};document.head.append(t);tally('visit')}
 const $=s=>document.querySelector(s),app=$('#app');
+/* ---------- Language: English or Chinese ----------
+   The app is written in English. In Chinese, each piece of text on the page is looked up in lang-zh.js after it is drawn,
+   and anything not found there stays in English. Dishes, restrictions and saved data keep their English names underneath,
+   so two phones in a room can use different languages. */
+const Z=window.MD_ZH||null,LKEY='meal-decider-lang';
+// Starts in Chinese when that is the phone's main language; the choice made with the 中文 / English button is remembered
+let LANG='en';try{LANG=localStorage.getItem(LKEY)||(/^zh/i.test(navigator.language||'')?'zh':'en')}catch{}
+if(!Z||LANG!=='zh')LANG='en';document.documentElement.lang=LANG==='zh'?'zh-Hans':'en';
+const zh=()=>LANG==='zh',locale=()=>zh()?'zh-SG':'en-SG';
+const ZD={},ZT=Z?Z.T:{};if(Z)for(const k in Z.D)ZD[k.toLowerCase()]=Z.D[k];
+const ZKEYS=[]; // every phrase that can appear in a list, longest first
+const shown=n=>zh()&&ZD[String(n).toLowerCase()]||n; // a dish's name as it is shown
+const zhTime=t=>{const m=/^(\d{1,2})(?::(\d\d))? (am|pm)$/.exec(t);return m?String(+m[1]%12+(m[3]==='pm'?12:0)).padStart(2,'0')+':'+(m[2]||'00'):t};
+const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),zhDate=t=>{const m=/^(\d{1,2}) ([A-Z][a-z]{2})[a-z]*(?: (\d{4}))?$/.exec(t),i=m?MON.indexOf(m[2]):-1;return i<0?t:(m[3]?m[3]+'年':'')+(i+1)+'月'+m[1]+'日'};
+const ZH={d:n=>ZD[String(n).toLowerCase()]||n,t:s=>zhText(s)??s,time:zhTime,date:zhDate};
+// A list such as "No nuts, Green curry, rice, Vegetarian": some names have commas inside, so read it name by name, longest match first
+function zhList(s){const out=[];let rest=s;
+  let known=0;
+  while(rest){const low=rest.toLowerCase(),k=ZKEYS.find(k=>low.startsWith(k)&&(rest.length===k.length||rest.startsWith(', ',k.length)));
+    if(k){known++;out.push(ZL[k]);rest=rest.slice(k.length+2)}
+    else{const i=rest.indexOf(', ');out.push(i<0?rest:rest.slice(0,i));rest=i<0?'':rest.slice(i+2)}} // a word the person typed themselves stays as it is
+  return out.length>1&&known*2>=out.length?out.join('、'):undefined}
+const ZL={}; // lower-case phrase -> Chinese, for lists
+function zhText(core){if(!core)return;if(ZT[core]!==undefined)return ZT[core];const d=ZD[core.toLowerCase()];if(d)return d;
+  if(core.startsWith('· ')){const r=zhText(core.slice(2));return r===undefined?undefined:'· '+r}
+  for(const[re,fn]of Z.P){const m=re.exec(core);if(m){const r=fn(m,ZH);if(r!==undefined)return r}}
+  return core.includes(', ')?zhList(core):undefined}
+const zhFull=s=>{const core=s.trim();if(!core)return s;const r=zhText(core);return r===undefined?s:s.slice(0,s.indexOf(core))+r+s.slice(s.indexOf(core)+core.length)};
+const TR=new WeakMap(),ATTRS=['placeholder','aria-label','title'];
+// Each text keeps its English original, so switching language back needs no reload
+function trNode(n){const cur=n.nodeValue;let o=TR.get(n);if(!o||cur!==o.en&&cur!==o.zh)TR.set(n,o={en:cur,zh:null});
+  const want=zh()?(o.zh??(o.zh=zhFull(o.en))):o.en;if(cur!==want)n.nodeValue=want}
+function trAttrs(e){let o=TR.get(e);for(const a of ATTRS){const cur=e.getAttribute(a);if(cur===null)continue;if(!o)TR.set(e,o={});
+    if(!o[a]||cur!==o[a].en&&cur!==o[a].zh)o[a]={en:cur,zh:null};const want=zh()?(o[a].zh??(o[a].zh=zhText(cur)??cur)):o[a].en;if(cur!==want)e.setAttribute(a,want)}}
+function translate(root){if(!Z||!root)return;if(root.nodeType===3){if(!root.parentElement?.closest('script,style,textarea,pre,[translate=no]'))trNode(root);return}
+  if(root.nodeType!==1||root.closest('script,style,textarea,pre,[translate=no]'))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);for(let n;(n=w.nextNode());)if(n.nodeValue.trim()&&!n.parentElement.closest('script,style,textarea,pre,[translate=no]'))trNode(n);
+  if(root.matches('[placeholder],[aria-label],[title]'))trAttrs(root);root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(trAttrs)}
+// Parts of the page are updated without a full redraw (the dish count, the pop-up message), so watch for any change
+if(Z)new MutationObserver(l=>{if(!zh())return;for(const m of l){if(m.type==='characterData')translate(m.target);else if(m.type==='attributes')trAttrs(m.target);else m.addedNodes.forEach(translate)}})
+  .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+const say=s=>zh()?zhText(s)??s:s; // for text that leaves the page: copied lists and shared messages
+const langBtn=()=>Z?`<button class="plain" data-a="lang" lang="${zh()?'en':'zh-Hans'}">${zh()?'English':'中文'}</button>`:'';
+function setLang(l){LANG=Z?l:'en';try{localStorage.setItem(LKEY,LANG)}catch{}document.documentElement.lang=zh()?'zh-Hans':'en'}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -477,13 +522,22 @@ const RULES=[
 ['se','No sesame','sesame',['se']],['mu','No mushrooms','mushroom',['mu']],['to','No tomato','tomatoes,tomato',['to']],['al','No alcohol','alcohol,wine,beer',['al']],
 ['ga','No garlic or onion','spring onion,garlic,onion,shallot,scallion,leek,chive,allium',['ga']],
 ['sp','Not spicy','spicy,chilli,chili,spice',['sp']]].map(([id,label,words,codes])=>({id,label,words:words.split(','),codes}));
+// Chinese: each rule's label, and the words that mean it. All of them in one list, longest first, so 牛奶 reads as dairy before 牛 reads as beef
+const ZHW=[];if(Z){for(const r of RULES){const[lab,words]=Z.R[r.id]||[];if(!lab)continue;ZT[r.label]=lab;for(const w of words.split(','))ZHW.push([w,r.id])}
+  ZHW.sort((a,b)=>b[0].length-a[0].length);
+  for(const[k,v]of Object.entries(ZT))if(v)ZL[k.toLowerCase()]=v;for(const k in ZD)ZL[k]=ZD[k];
+  ZKEYS.push(...Object.keys(ZL).sort((a,b)=>b.length-a.length))}
+const ZHFILL=Z?new RegExp(Z.FILL.split(',').sort((a,b)=>b.length-a.length).join('|'),'g'):null;
+const lab=r=>zh()&&Z.R[r.id]?.[0]||r.label; // the label put into the text box when a button is tapped
 const FILLER=new Set("i im i'm am is are my me we a an the to of for with at all any some also only just very really too much many no not non none nil na n nope nothing never free without avoid avoiding cannot can can't cant do don't dont does have has got eat eating eats food foods meal meals dish dishes diet diets dietary restriction restrictions requirement allergic allergy allergies intolerant intolerance sensitive sensitivity severe mild please dislike hate like prefer product products stuff things based person it".split(' '));
 const near=(a,b,m)=>{if(Math.abs(a.length-b.length)>m)return false;let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(r[j]+1,q[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=q}return r[b.length]<=m};
 // Splits the text into phrases and finds which rule each word belongs to, keeping positions so words can be taken out again
 function scan(text){
   const t=String(text||''),lc=t.toLowerCase().replace(/[‘’]/g,"'"),src=lc.length===t.length?lc:t,segs=[];let at=0;
-  for(const m of [...src.matchAll(/[,;\n.&\/+()]|\band\b|\bor\b|\bbut\b/g),{index:src.length,0:''}]){
+  for(const m of [...src.matchAll(/[,;\n.&\/+()，、；。！？：和]|\band\b|\bor\b|\bbut\b/g),{index:src.length,0:''}]){
     let seg=src.slice(at,m.index);const hits=[],unknown=[],mask=(i,n,id)=>{hits.push({id,s:i,e:i+n});seg=seg.slice(0,i)+' '.repeat(n)+seg.slice(i+n)};
+    for(const[w,id]of ZHW)for(let i;(i=seg.indexOf(w))>-1;)mask(i,w.length,id);
+    if(ZHFILL)seg=seg.replace(ZHFILL,m=>' '.repeat(m.length));
     for(const r of RULES)for(const w of r.words){const re=new RegExp('(?<![a-z])'+w+'(e?s)?(?![a-z])');for(let h;(h=re.exec(seg));)mask(h.index,h[0].length,r.id)}
     for(const w of [...seg.matchAll(/[\p{L}\p{N}']+/gu)]){if(FILLER.has(w[0]))continue;
       const n=w[0].length>7?2:1,r=w[0].length>4&&RULES.find(r=>r.words.some(x=>x.length>4&&(near(w[0],x,n)||near(w[0],x+'s',n))));
@@ -498,7 +552,7 @@ function dropNeed(text,id){const out=[];
   for(const x of scan(text)){const mine=x.hits.filter(h=>h.id===id);
     if(mine.length&&mine.length===x.hits.length&&!x.unknown.length){if(out.length&&!x.sep)out[out.length-1].sep='';continue}
     let t=x.text;for(const h of mine.sort((a,b)=>b.s-a.s))t=t.slice(0,h.s)+t.slice(h.e);out.push({t,sep:x.sep})}
-  return out.map(x=>x.t+x.sep).join('').replace(/[ \t]+/g,' ').replace(/ ([,;.])/g,'$1').replace(/^[\s,;]+|[\s,;]+$/g,'')}
+  return out.map(x=>x.t+x.sep).join('').replace(/[ \t]+/g,' ').replace(/ ([,;.，、；。])/g,'$1').replace(/^[\s,;，、；]+|[\s,;，、；]+$/g,'')}
 
 // Restrictions are written the same way everywhere, as on the buttons: "Halal, No beef, Buddhist vegetarian"
 const tidy=t=>RULES.reduce((t,r)=>t.replace(new RegExp('(^|[,;\\n]\\s*)'+r.label+'(?=\\s*($|[,;\\n]))','gi'),(_,a)=>a+r.label),String(t||'')).replace(/(^|[,;\n]\s*)([a-z])/g,(_,a,c)=>a+c.toUpperCase()).replace(/\bbuddhist\b/g,'Buddhist');
@@ -507,7 +561,7 @@ const cap=w=>w.charAt(0).toUpperCase()+w.slice(1);
 const TYPES=['veg','vegan','bud'],EXTRA=['bf','pk','sea','eg','da'],ruleOf=id=>RULES.find(r=>r.id===id);
 const typesIn=t=>readNeeds(t).rules.map(r=>r.id).filter(i=>TYPES.includes(i));
 const covered=t=>EXTRA.filter(id=>typesIn(t).some(v=>ruleOf(id).codes.every(c=>ruleOf(v).codes.includes(c))));
-const addNeed=(t,id)=>readNeeds(t).rules.some(r=>r.id===id)?t:((scan(t).some(x=>x.hits.length||x.unknown.length)?t.trim():'').replace(/[,;]$/,'')+', '+ruleOf(id).label).replace(/^, /,'');
+const addNeed=(t,id)=>readNeeds(t).rules.some(r=>r.id===id)?t:((scan(t).some(x=>x.hits.length||x.unknown.length)?t.trim():'').replace(/[,;，、；]$/,'')+(zh()?'，':', ')+lab(ruleOf(id))).replace(/^(, |，)/,'');
 // Takes out words that the chosen type already includes, and remembers them in p.held so they come back if the type changes to one that doesn't
 function settle(p){const inc=covered(p.needs);
   for(const id of inc)if(readNeeds(p.needs).rules.some(r=>r.id===id)){p.needs=dropNeed(p.needs,id);if(!p.held.includes(id))p.held.push(id)}
@@ -528,7 +582,7 @@ let PLACES=null,PCS=null,DATA_DATE='';
 const KINDS={h:'Hawker centre',c:'Coffee shop or food court',f:'Restaurant or food shop'};
 // Hawker centres close a few days a year for cleaning or repairs (NEA's schedule). Dates are YYYY-MM-DD in Singapore time
 const sgDay=(add=0)=>new Date(Date.now()+add*864e5).toLocaleDateString('en-CA',{timeZone:'Asia/Singapore'});
-const nice=d=>new Date(d+'T12:00:00+08:00').toLocaleDateString('en-SG',{day:'numeric',month:'short',timeZone:'Asia/Singapore'});
+const nice=d=>new Date(d+'T12:00:00+08:00').toLocaleDateString(locale(),{day:'numeric',month:'short',timeZone:'Asia/Singapore'});
 const shutNow=x=>(x.shut||[]).find(([a,b])=>a<=sgDay()&&sgDay()<=b);
 const shutSoon=x=>(x.shut||[]).find(([a])=>a>sgDay()&&a<=sgDay(7));
 const shutNote=x=>{const n=shutNow(x),s=shutSoon(x);return n?`<p class="note small" style="margin:6px 0"><b>Closed today</b> for cleaning or repairs${n[1]>sgDay()?', until '+nice(n[1]):''}, by NEA's schedule.</p>`:s?`<p class="small soft">Closed for cleaning ${s[0]===s[1]?'on '+nice(s[0]):'from '+nice(s[0])+' to '+nice(s[1])}.</p>`:''};
@@ -626,7 +680,7 @@ function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Just me</b></button>
   <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>Pass this phone around.</span></button></div></fieldset>
   <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
-  <div class="row"><button class="plain" data-a="roomOpen">Use separate phones instead</button></div></div>
+  <div class="row" style="justify-content:space-between"><button class="plain" data-a="roomOpen">Use separate phones instead</button>${langBtn()}</div></div>
   ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
 
 const COMMON=['halal','veg','vegan','bud','bf','pk','sea','nu','eg','da'];
@@ -664,7 +718,7 @@ function viewShut(){const p=cur(),x=p.eat,d=dish(p.dish),n=hereToo(p).length;
   <button data-a="placeShut"><b>Find ${esc(d.name.toLowerCase())} somewhere else</b><span>See the next closest places.</span></button></div>
   <div class="row"><button class="plain" data-a="notShut">Back</button></div></div>`}
 function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=[...l.rules.map(x=>x.label),...l.unknown.map(cap)];
-  return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b>${esc(r.place.name)}</b>`,1))}
+  return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b translate="no">${esc(r.place.name)}</b>`,1))}
   <p>${esc(r.place.name)} probably doesn't sell anything that fits${names.length?': '+esc(names.join(', ')):' your restrictions'}. It's best to choose another eatery.</p>
   ${g?'<p class="small soft">The list will only show places that have something for everyone who has answered so far. Anyone who already chose a dish will choose again at the new place.</p>':''}
   <div class="row"><button class="go" data-a="otherPlace">Choose another eatery</button><button data-a="limits">Change my restrictions</button></div>${quit}</div>`}
@@ -747,7 +801,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
   if(!PLACES.length)return `<div class="mid"><h1 tabindex="-1">The list of places isn't ready yet</h1><p>The eatery data hasn't been downloaded yet. On GitHub, run the "Update eatery data" action once, then reload this page.</p>${foot}</div>`;
   if(!list.length)return `<div class="mid">${c==='dish'?turn():''}<h1 tabindex="-1">Nothing found nearby</h1>${stage(plate(`<b>${d?esc(d.name):'Nearby'}</b>`,1))}<p>${d?`No places that probably sell ${esc(d.name.toLowerCase())} turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}.`:`No places turned up ${nr?'within walking distance (1 km)':'between 1 and 4 km away'}${c==='place'&&r.people.some(p=>p.needs.trim())?' that fit the dietary restrictions':''}.`}</p>${sw}${foot}</div>`;
   const reason=z=>c==='dish'?why(z.pl,d):c==='group'?(z.has.length===all?`Has everyone's food: ${z.has.map(x=>x.name).join(', ')}.`:`Has ${z.has.length} of ${all}: ${z.has.map(x=>x.name).join(', ')}.`):'';
-  const card=(z,i)=>`<li class="place"><h3>${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&dvOf(z.pl)>0?` · <b>${mine(z.pl)>0?'Delivered to you before':'Delivers'}</b>`:''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}${hoursNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
+  const card=(z,i)=>`<li class="place"><h3 translate="no">${esc(z.pl.name)}</h3><p class="small soft">${kind(z.pl)}${z.pl.addr?' · '+esc(z.pl.addr):''}</p><p class="small"><b>${far(z.m,nr)}</b>${!t&&dvOf(z.pl)>0?` · <b>${mine(z.pl)>0?'Delivered to you before':'Delivers'}</b>`:''}${reason(z)?' · '+esc(reason(z)):''}</p>${shutNote(z.pl)}${hoursNote(z.pl)}<div class="row"><button class="go" data-a="pickPlace" data-v="${i}">${label}</button></div></li>`;
   const earlier=n?`<details style="width:100%"><summary>Closer places you skipped (${n*4})</summary><ul class="list places">${list.slice(0,n*4).map((z,i)=>card(z,i)).join('')}</ul></details>`:'';
   return `<div class="mid" style="text-align:left;align-items:stretch">${c==='dish'?turn():''}<h1 tabindex="-1" style="text-align:center">${title}</h1>
   <p class="small" style="text-align:center">${c==='group'?'Most dishes first, then closest':c==='dish'&&list.some(z=>z.pl.k!=='f'&&!common(z.pl,d))&&list.some(z=>z.pl.k==='f'||common(z.pl,d))?'Best bets first, then closest':'Closest first'}, from ${esc(l.pc)}${l.rough?' (an estimate, as that postal code isn\'t on the app\'s list)':''}. ${t?'All within 1 km. Check opening hours before you go.':(nr?'All within 1 km.':'All 1 to 4 km away.')+(list.some(z=>dvOf(z.pl)>0)?' Places known to deliver come first.':'')}</p>
@@ -757,7 +811,7 @@ function viewPlaces(){const r=U.run,l=loc(),list=candidates(),t=r.get==='dabao',
 // Only a home-cooked dish with no saved recipe gets a link
 function links(d,p){if(p.way!=='cook'||d.recipe)return '';
   const r=needsOf(p).rules.map(x=>x.id),pre=r.includes('halal')?'halal ':r.includes('vegan')?'vegan ':(r.includes('veg')||r.includes('bud'))&&!/^Vegetarian/.test(d.name)?'vegetarian ':'';
-  return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
+  return `<div class="row"><a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(zh()&&shown(d.name)!==d.name?({'halal ':'清真 ','vegan ':'纯素 ','vegetarian ':'素 '}[pre]||'')+shown(d.name)+' 食谱':pre+d.name+' recipe')}" target="_blank" rel="noopener">Find a recipe</a></div>`}
 // Order in: a way out to a delivery app. With a referral link set, the app says that it may earn from the order
 const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink),n=esc(x.name),
   link=(href,label,extra='')=>`<a class="btn go" data-a="orderTap" data-v="${n}" target="_blank" rel="noopener${extra}" href="${esc(href)}">${esc(label)}</a>`;
@@ -767,7 +821,7 @@ const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink),n=esc(x.name)
 // Directions go to the place's exact spot on the map, not a search by name. No starting point is sent: the maps app uses where the phone is
 const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${(+x.y).toFixed(6)}%2C${(+x.x).toFixed(6)}&travelmode=walking" target="_blank" rel="noopener">Walking directions</a></div>`:''}</div>`:'';
-const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(d.recipe)}</pre></div>`:'';
+const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b>${zh()&&!d.own?' <span class="small soft">(in English for now)</span>':''}<pre>${esc(d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
     return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&U.run.get==='order'?orderBtn(p.eat):''}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button class="plain" data-a="uneat">Back</button><button data-a="home">Done</button></div></div>`}
@@ -777,7 +831,7 @@ function viewEnd(){const r=U.run;
 
 const SLICE=[['#c9281a','#fff'],['#fffdf7','#2b1030'],['#2b1030','#fff'],['#f29a1f','#2b1030']];
 function wheel(ids){const n=ids.length,st=360/n,pt=(d,r)=>{const t=(d-90)*Math.PI/180;return(200+r*Math.cos(t)).toFixed(1)+' '+(200+r*Math.sin(t)).toFixed(1)};
-  return `<div class="wheel"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="Wheel with ${n>24?n+' dishes':ids.map(i=>esc(dish(i).name)).join(', ')}"><circle cx="200" cy="200" r="198" fill="#fffdf7"/>${ids.map((id,i)=>{const[c,t]=SLICE[n%4===1&&i===n-1?1:i%4],nm=dish(id).name.replace(/^Vegetarian/,'Veg'),x=nm.length>23?nm.slice(0,22)+'…':nm;return `<path d="M200 200L${pt(i*st,188)}A188 188 0 ${st>180?1:0} 1 ${pt((i+1)*st,188)}Z" fill="${c}" stroke="#fffdf7" stroke-width="${n>80?.4:n>24?1:2}"/>${n>24?'':`<text x="376" y="200" dominant-baseline="central" text-anchor="end" font-size="${n>16?10:n>10?(x.length>18?11:13):x.length>18?13:x.length>14?15:18}" ${x.length>20?'textLength="144" lengthAdjust="spacingAndGlyphs"':''} font-weight="600" fill="${t}" transform="rotate(${(i+.5)*st-90} 200 200)">${esc(x)}</text>`}`}).join('')}<circle cx="200" cy="200" r="26" fill="#fffdf7"/><circle cx="200" cy="200" r="17" fill="#c9281a"/></svg></div>`}
+  return `<div class="wheel"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="Wheel with ${n>24?n+' dishes':ids.map(i=>esc(dish(i).name)).join(', ')}"><circle cx="200" cy="200" r="198" fill="#fffdf7"/>${ids.map((id,i)=>{const[c,t]=SLICE[n%4===1&&i===n-1?1:i%4],nm=zh()?shown(dish(id).name):dish(id).name.replace(/^Vegetarian/,'Veg'),x=zh()?(nm.length>9?nm.slice(0,8)+'…':nm):nm.length>23?nm.slice(0,22)+'…':nm;return `<path d="M200 200L${pt(i*st,188)}A188 188 0 ${st>180?1:0} 1 ${pt((i+1)*st,188)}Z" fill="${c}" stroke="#fffdf7" stroke-width="${n>80?.4:n>24?1:2}"/>${n>24?'':`<text x="376" y="200" dominant-baseline="central" text-anchor="end" font-size="${zh()?(n>16?11:Math.min(n>10?15:19,Math.floor(136/x.length))):n>16?10:n>10?(x.length>18?11:13):x.length>18?13:x.length>14?15:18}" ${!zh()&&x.length>20?'textLength="144" lengthAdjust="spacingAndGlyphs"':''} font-weight="600" fill="${t}" transform="rotate(${(i+.5)*st-90} 200 200)">${esc(x)}</text>`}`}).join('')}<circle cx="200" cy="200" r="26" fill="#fffdf7"/><circle cx="200" cy="200" r="17" fill="#c9281a"/></svg></div>`}
 
 function viewDishes(){
   if(U.edit)return viewEdit();const l=own();
@@ -796,7 +850,7 @@ function viewEdit(){const f=U.edit,cs=Object.fromEntries(Object.keys(MENU).map(c
   <div class="row"><button class="go" data-a="save">Save dish</button><button data-a="cancel">Cancel</button></div></div></div>`}
 
 function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabindex="-1">About</h1>
-  <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>
+  <p>Meal decider picks a dish that fits your diet and budget, then finds places near you that probably sell it.</p>${Z?`<div class="row">${langBtn()}</div>`:''}
   <h2>Your privacy</h2><ul><li>Everything you enter is saved only on this phone.</li><li>There's no account, and your postal code is never sent anywhere.</li>${SETTINGS.counter?'<li>The app counts visits and decisions through GoatCounter, without cookies. It never records what you chose, where you are, or who you are.</li>':''}${/^https:/.test(SETTINGS.orderLink)?'<li>The order button is a referral link: Meal decider may earn a small fee if you order through it.</li>':''}<li>In a room, names and picks go straight to the other phones. A free service, PeerJS, helps the phones find each other.</li></ul>
   <button data-a="wipe" style="justify-self:start">Delete everything saved here</button>
   <h2>Where places come from</h2><ul><li>Hawker centres and their closure dates: National Environment Agency.</li><li>Postal codes: HDB, and OpenStreetMap for other addresses.</li><li>Opening hours: OpenStreetMap, where someone has added them. They may differ on public holidays.</li><li>Restaurants, food courts and coffee shops: OpenStreetMap.</li><li>“Delivers” means OpenStreetMap says so, or the place belongs to a chain that delivers across Singapore.</li><li>After you order in from a place the app isn't sure about, it asks once whether it delivered, and remembers on this phone.</li><li>Updated monthly${DATA_DATE?`, last on ${esc(DATA_DATE)}`:''}.</li></ul>
@@ -805,7 +859,7 @@ function viewAbout(){return `<div class="col about" style="gap:18px"><h1 tabinde
   <p class="small soft">The list of places is available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence</a> as <a href="data/places.json">places.json</a>.</p>
   <p class="small soft">Meal decider is an independent project and isn't connected to or endorsed by any government agency.</p>${credit()}</div>`}
 function viewPast(){const t=Object.keys(taste()).length,p=past();
-  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString('en-SG',{weekday:'short',day:'numeric',month:'short'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Meals you settle on show up here.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
+  return `<div class="col"><h1 tabindex="-1">Past meals</h1>${p.length?`<ul class="list">${p.slice(0,60).map(x=>`<li><div><h3>${x.picks?.length>1?x.picks.map(k=>esc(k.who)+': '+esc(k.name)+(k.from?' from '+esc(k.from):'')).join('<br>'):esc(x.name)+(x.picks?.[0]?.from?' from '+esc(x.picks[0].from):'')}</h3><p class="small soft">${esc(MEALS[x.meal]||'Dinner')}, ${new Date(x.at).toLocaleDateString(locale(),{weekday:'short',day:'numeric',month:'short'})}</p></div><div class="row"><button class="plain" data-a="forget" data-v="${x.id}" aria-label="Remove this meal">Remove</button></div></li>`).join('')}</ul>`:'<p>Meals you settle on show up here.</p>'+stage(plate('<b>0</b><span>meals so far</span>'))}</div>`}
 
 /* ---------- Moving through the steps ---------- */
 function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=cuis(c);p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
@@ -876,7 +930,7 @@ function viewRoom(){const g=R.role==='guest';
 /* ---------- Welcome: the first thing people see when they open the link ---------- */
 function viewWelcome(){return `<div class="hello"><span></span><div><h1 tabindex="-1">Meal decider</h1><p class="lead">Can't decide what to eat?</p></div>
   ${stage(plate('<svg class="mini" viewBox="0 0 200 200" aria-hidden="true"><g class="turn"><path d="M100 100L100.0 8.0A92 92 0 0 1 165.1 34.9Z" fill="#c9281a"/><path d="M100 100L165.1 34.9A92 92 0 0 1 192.0 100.0Z" fill="#fffaf0"/><path d="M100 100L192.0 100.0A92 92 0 0 1 165.1 165.1Z" fill="#2b1030"/><path d="M100 100L165.1 165.1A92 92 0 0 1 100.0 192.0Z" fill="#ff9f1c"/><path d="M100 100L100.0 192.0A92 92 0 0 1 34.9 165.1Z" fill="#c9281a"/><path d="M100 100L34.9 165.1A92 92 0 0 1 8.0 100.0Z" fill="#fffaf0"/><path d="M100 100L8.0 100.0A92 92 0 0 1 34.9 34.9Z" fill="#2b1030"/><path d="M100 100L34.9 34.9A92 92 0 0 1 100.0 8.0Z" fill="#ff9f1c"/></g><circle cx="100" cy="100" r="16" fill="#fffdf7" stroke="#2b1030" stroke-width="4"/><path d="M100 2l11 22h-22z" fill="#2b1030" stroke="#fffdf7" stroke-width="2"/></svg>'))}
-  <button class="go big" data-a="begin">Start</button><span></span></div>`}
+  <button class="go big" data-a="begin">Start</button>${langBtn()}<span></span></div>`}
 
 /* ---------- Drawing and events ---------- */
 const fitScreen=()=>{const e=document.documentElement,z=innerWidth<600?1:Math.min(1.12,innerWidth/520),h=innerHeight/z;e.style.setProperty('--z',z);e.style.setProperty('--h',h+'px');e.classList.toggle('short',h<842)};
@@ -893,7 +947,8 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===U.view));
   if(seen&&w!==seen){scrollTo(0,0);app.querySelector('h1')?.focus({preventScroll:true})}
   else if(key)[...app.querySelectorAll('[data-a]')].find(b=>b.dataset.a===key[0]&&b.dataset.v===key[1])?.focus({preventScroll:true});
-  seen=w;stash();status()}
+  seen=w;stash();status();
+  translate(document.body)}
 let toastT;const toast=(msg,undo)=>{const t=$('#toast');t.textContent=msg;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();t.hidden=true;render()};t.append(b)}t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,7000)};
 const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
 const remove=(id,msg)=>{const old=D.docs[id];put(id,null);toast(msg,()=>put(id,old))};
@@ -904,6 +959,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null;autoMeal()},
  begin(){U.welcome=false;tally('start')},
+ lang(){setLang(zh()?'en':'zh');tally('lang-'+LANG)},
  orderTap(v){tally('order-tap');try{navigator.clipboard?.writeText(v||'')?.catch(()=>{})}catch{}return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},
@@ -913,7 +969,7 @@ const ACT={
   if(!/^[A-Z]{4}$/.test(code)){R={...R,name,code,msg:'Type the four-letter room code.'};return}
   R={step:'wait',role:'guest',name:name||'Guest',code,meal:U.meal,members:[],msg:'Joining the room…'};loadPeer().then(guestOpen,()=>roomFail(NOLINK))},
  roomChoose(){U.meal=R.meal;U.order='food';ACT.mode('solo');U.run.room=true},
- roomShare(){const url=location.origin+location.pathname+'?room='+R.code,text=`Join my Meal decider room ${R.code} to choose what to eat`;
+ roomShare(){const url=location.origin+location.pathname+'?room='+R.code,text=say(`Join my Meal decider room ${R.code} to choose what to eat`);
   if(navigator.share)navigator.share({title:'Meal decider',text,url}).catch(()=>{});else(navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>toast('Link copied.'),()=>toast('Tell them the code: '+R.code));return true},
  roomDone(){const got=R.members.filter(m=>m.pick);if(!got.length)return;ROOMX=[];
   const idOf=k=>{const d=dish(k.id);if(d.name===k.name)return d.id;const b=dishes().find(x=>x.name.toLowerCase()===k.name.toLowerCase());if(b)return b.id;
@@ -969,7 +1025,8 @@ const ACT={
  uneat(){const r=U.run,p=cur(),x=p.eat||r.place;put(r.log,null);r.log=r.at=null;if(x&&D.docs.askDeliv?.k===pkey(x))put('askDeliv',null);
   if(!r.place&&p.eat){p.eat=null;r.page=0;r.step='places'}else{p.eat=null;p.land=p.dish;p.dish=null;r.step='wheel'}},
  change(v){const r=U.run;r.i=+v;if(r.order!=='place')cur().eat=null;r.redo=true;r.step='how'},
- copy(){const r=U.run,t=MEALS[r.meal]+'\n'+r.people.map((p,i)=>`${who(p,i)}: ${dish(p.dish).name} (${p.eat||(r.place&&p.way==='outside')?'from '+(p.eat||r.place).name:WAYS[p.way].toLowerCase()})`).join('\n');(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>toast('List copied.'),()=>toast("Copying isn't allowed here. Select the text instead."));return true},
+ copy(){const r=U.run,t=say(MEALS[r.meal])+'\n'+r.people.map((p,i)=>{const at=p.eat||(r.place&&p.way==='outside')?(p.eat||r.place).name:'';
+   return zh()?`${say(who(p,i))}：${shown(dish(p.dish).name)}（${at||say(WAYS[p.way])}）`:`${who(p,i)}: ${dish(p.dish).name} (${at?'from '+at:WAYS[p.way].toLowerCase()})`}).join('\n');(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>toast('List copied.'),()=>toast("Copying isn't allowed here. Select the text instead."));return true},
  new(){U.edit={kind:'food',name:'',meals:['l','d'],ways:['out','deliver'],cuisine:'',price:0,place:'',recipe:''}},edit(v){const{own:_,...f}=own().find(x=>x.id===v);if(f.has)f.has=f.has.filter(x=>x!=='ga?');U.edit=f},cancel(){U.edit=null},
  del(v){remove(v,dish(v).name+' removed.')},forget(v){remove(v,'Removed from past meals.')},
  emeal(v){const m=flip(U.edit.meals,v);if(m.length)U.edit.meals=m},eway(v){const f=U.edit,w=can(f,v)?f.ways.filter(x=>(x==='cook')!==(v==='cook')):[...f.ways,...(v==='cook'?['cook']:['out','deliver'])];if(w.length)f.ways=w},ecui(v){U.edit.cuisine=U.edit.cuisine===v?'':v},

@@ -4,6 +4,10 @@ Can't decide what to eat? Spin for a dish that fits your diet, budget and cuisin
 
 It's a plain website with no server: open `index.html`, or visit the GitHub Pages link. It can be installed on a phone with **Add to Home Screen**.
 
+## Languages
+
+English and Chinese (Simplified). It starts in Chinese when that is the phone's language, and the 中文 / English button on the first page switches it. The Chinese text is all in `lang-zh.js`: dish names, phrases, and the Chinese words for dietary restrictions. A phrase that isn't in that file shows in English, so adding a new English phrase never breaks the page. Recipes are in English only for now.
+
 ## Data
 
 - **Hawker centres**: National Environment Agency, [data.gov.sg](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view)
