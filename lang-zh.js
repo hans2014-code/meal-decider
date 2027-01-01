@@ -143,16 +143,16 @@ T:{
 'Buddhist vegetarian leaves out meat, seafood, garlic, onion, leek, chives and alcohol. If you also avoid eggs or dairy, choose No egg or No dairy too.':'佛教素食不含肉、海鲜、蒜、葱、韭菜和酒。如果你也不吃蛋或奶，请再选“不吃蛋”或“不吃奶制品”。',
 'Together, these leave out meat, seafood, eggs, dairy, garlic, onion, leek, chives and alcohol.':'这样就不含肉、海鲜、蛋、奶、蒜、葱、韭菜和酒。',
 // mood
-'What are you in the mood for?':'今天想吃哪一类？','Home-cooked or outside food?':'自己煮还是外食？','Cook it':'自己煮','Outside food':'外食',"What's the most you'd spend?":'最多花多少钱？','Any price':'不限',
+'What are you in the mood for?':'今天想吃哪一类？','Home-cooked or outside food?':'自己煮还是外食？','Cook it':'自己煮','Outside food':'外食','How much do you want to spend?':'想花多少钱？','Any price':'不限',
 'Which cuisines? Pick one or more.':'哪种菜系？可选多个。','Any cuisine':'任何菜系','Chinese':'中餐','Malay':'马来餐','Indian':'印度餐','Peranakan':'娘惹餐','Japanese':'日本餐','Korean':'韩国餐','Thai':'泰国餐','Vietnamese':'越南餐','Western':'西餐','Indonesian':'印尼餐','Taiwanese':'台湾餐','Hong Kong':'港式餐','Middle Eastern':'中东餐','Mexican':'墨西哥餐',
 'Variety':'换换口味','Skip what I ate in the last 3 days':'不选我最近 3 天吃过的','Go to the wheel':'去转盘',
-'Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.':'暂时没有合适的菜。试试提高预算、换菜系，或在“自己煮”和“外食”之间切换。',
-'Nothing here fits yet. Try a higher budget or another cuisine, or choose another eatery.':'这家店暂时没有合适的菜。试试提高预算、换菜系，或换一家店。','Choose another eatery':'换一家店',
+'Nothing fits yet. Try another price range, another cuisine, or switch between cooking and outside food.':'暂时没有合适的菜。试试换个价钱范围、换菜系，或在“自己煮”和“外食”之间切换。',
+'Nothing here fits yet. Try another price range or another cuisine, or choose another eatery.':'这家店暂时没有合适的菜。试试换个价钱范围、换菜系，或换一家店。','Choose another eatery':'换一家店',
 // wheel
 'Spin the wheel':'转转盘','Spin':'转','Change cuisine':'换菜系','How about this?':'这个怎么样？','One dish left':'只剩一道菜',"I'll have this":'就吃这个','No, spin again':'不要，再转','No, not this':'不要这个','Something else':'换一个',
 'Based on your last answers.':'按你上次的回答选的。','Ask the stall, as recipes vary:':'各家做法不同，请先问摊主：','Check your ingredients:':'请检查食材：',
 'Want to consider another cuisine?':'要不要换个菜系？',"That's every dish that fits":'合适的菜都看过了','Pick one for a fresh wheel.':'选一个，换新的转盘。','You turned down everything on that wheel. Pick a cuisine for a fresh one.':'转盘上的菜你都不要。选一个菜系，换新的转盘。',
-'You can bring back the ones you turned down, or change your budget and other choices.':'你可以把刚才不要的菜放回来，或更改预算等选择。','Surprise me':'给我惊喜','Bring back turned-down dishes':'把不要的菜放回来','Change my choices':'更改我的选择','Change my answers':'更改我的回答',
+'You can bring back the ones you turned down, or change your price range and other choices.':'你可以把刚才不要的菜放回来，或更改价钱范围等选择。','Surprise me':'给我惊喜','Bring back turned-down dishes':'把不要的菜放回来','Change my choices':'更改我的选择','Change my answers':'更改我的回答',
 // getting it
 'How will you get it?':'怎么吃到？','How will everyone get it?':'大家怎么吃到？','How do you want to eat?':'想怎么吃？','Dabao':'打包','Order in':'叫外卖','Usually not available to take away.':'通常不能打包。','Usually not available for delivery.':'通常没有外卖。',
 "Skip, I'll sort it out myself":'跳过，我自己解决',"Skip, I'll decide myself":'跳过，我自己决定','Where are you?':'你在哪里？','Your postal code':'你的邮区编号','Find places':'找店','Looking it up…':'查找中…',

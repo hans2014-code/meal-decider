@@ -86,7 +86,8 @@ label.big{display:grid;gap:11px;font-weight:800;font-size:19px}label.big input,l
    Three kinds of button: red for the one main action, a dark border for choices and other actions, and the same border for
    Back, Start over, Skip, Change, Edit and Remove (these used to be underlined text). */
 button.plain{border-color:var(--ink);text-decoration:none}
-.dock .plain{padding-inline:12px}.list .plain,.meals .plain,.askd .plain{min-height:38px;padding:5px 12px;font-size:15px}.list .row{gap:8px}
+.dock .plain{padding-inline:9px;font-size:15px}.dock .go{white-space:nowrap}
+@media(max-width:340px){.tiles.five{gap:6px}.tiles.five button{font-size:13.5px;padding-inline:2px}.dock .go{font-size:15px;padding-inline:4px}.dock .plain{padding-inline:6px;font-size:14px}}.list .plain,.meals .plain,.askd .plain{min-height:38px;padding:5px 12px;font-size:15px}.list .row{gap:8px}
 /* A press can be felt, and a choice fills in smoothly */
 button,.btn{transition:background-color .12s,color .12s,border-color .12s,transform .08s}
 button:active:not(:disabled),.btn:active{transform:scale(.97)}
@@ -171,7 +172,10 @@ const can=(d,w)=>w==='cook'?d.ways.includes('cook'):d.ways.some(x=>x!=='cook');
 // Built-in dishes that can be bought or cooked list the bought price; cooking costs roughly half
 const cost=(d,w)=>w==='cook'&&!d.own&&can(d,'outside')?Math.ceil(d.price/2):d.price;
 const wayOf=b=>b.way||(b.ways?.length===1&&b.ways[0]==='cook'?'cook':'outside');
-const BUDGETS=[[5,'$5'],[10,'$10'],[20,'$20'],[40,'$40'],[0,'Any price']];
+// Price ranges. Both ends count, so a $10 dish shows under $5–10 and under $10–20
+const BUDGETS=[['0-5','$0–\u20605'],['5-10','$5–\u206010'],['10-20','$10–\u206020'],['20-','$20+'],['any','Any price']]; // \u2060 keeps a range on one line
+const RANGE={'0-5':[0,5],'5-10':[5,10],'10-20':[10,20],'20-':[20,Infinity]};
+const inRange=(p,c)=>{const r=RANGE[p.spend];return !r||c>=r[0]&&c<=r[1]};
 const CONTAINS={pk:'Pork',bf:'Beef',ck:'Chicken',mt:'Mutton or lamb',du:'Duck',fi:'Fish',sh:'Shellfish',eg:'Egg',da:'Dairy',gl:'Gluten',nu:'Nuts',so:'Soy',se:'Sesame',mu:'Mushroom',co:'Coconut',to:'Tomato',al:'Alcohol',sp:'Chilli',ga:'Garlic or onion'};
 
 /* ---------- Built-in dishes ----------
@@ -650,11 +654,11 @@ const dish=id=>own().find(f=>f.id===id)||BUILTIN.find(d=>d.id===id)||ROOMX.find(
 const past=()=>ofKind('dinner').sort((a,b)=>b.at-a.at);
 const OLD={halal:['pk','al'],veg:[...MEAT,'fi','sh'],vegan:[...MEAT,'fi','sh','eg','da'],nopork:['pk'],nobeef:['bf'],nosea:['fi','sh'],nonut:['nu'],nodairy:['da'],nogluten:['gl'],noegg:['eg']};
 const OLDNAME={halal:'halal',veg:'vegetarian',vegan:'vegan',nopork:'no pork',nobeef:'no beef',nosea:'no seafood',nonut:'no nuts',nodairy:'no dairy',nogluten:'no gluten',noegg:'no egg'};
-const FIELDS=['name','needs','held','way','budget'];
+const FIELDS=['name','needs','held','way','spend'];
 const keepFields=p=>Object.fromEntries(FIELDS.map(k=>[k,p[k]]));
-const me=()=>{const o=D.docs.prefs;return D.docs.me||(o?{way:wayOf(o),budget:o.budget,fresh:o.fresh,needs:(o.diets||[]).map(d=>OLDNAME[d]).join(', ')}:{})};
+const me=()=>{const o=D.docs.prefs;return D.docs.me||(o?{way:wayOf(o),fresh:o.fresh,needs:(o.diets||[]).map(d=>OLDNAME[d]).join(', ')}:{})};
 // Drops or converts what earlier versions saved: neighbourhood, several ways to eat, switched-off restrictions
-const person=b=>{b=b||{};const{ways,area,off,get,street,hood,find,...rest}=JSON.parse(JSON.stringify(b));if(off)rest.needs=off.reduce(dropNeed,rest.needs||'');if(rest.needs)rest.needs=relabel(tidy(rest.needs));return{name:'',needs:'',held:[],way:'outside',eat:null,budget:0,fresh:true,cui:'any',seen:[],out:[],ids:[],land:null,dish:null,...rest,way:wayOf(b)}};
+const person=b=>{b=b||{};const{ways,area,off,get,street,hood,find,budget,...rest}=JSON.parse(JSON.stringify(b));if(off)rest.needs=off.reduce(dropNeed,rest.needs||'');if(rest.needs)rest.needs=relabel(tidy(rest.needs));return{name:'',needs:'',held:[],way:'outside',eat:null,spend:'',fresh:true,cui:'any',seen:[],out:[],ids:[],land:null,dish:null,...rest,way:wayOf(b)}};
 
 /* ---------- Which dishes fit this person ---------- */
 const safe=(d,codes)=>{if(!codes.size)return true;if(d.has)return!d.has.includes('*')&&!(codes.has('ga')&&d.has.includes('ga?'))&&!d.has.some(h=>codes.has(h));
@@ -664,7 +668,7 @@ const solo=()=>past().filter(x=>!(x.picks?.length>1));
 const hasVariety=()=>U.run.mode==='solo'&&new Set(solo().map(x=>new Date(x.at).toDateString())).size>3;
 function fit(p){
   const {codes}=needsOf(p),recent=new Set(p.fresh&&hasVariety()?solo().filter(x=>Date.now()-x.at<3*864e5).map(x=>x.name.toLowerCase()):[]);
-  const pl=U.run.place;return dishes().filter(d=>d.meals.includes(U.run.meal)&&(!pl||sells(pl,d))&&can(d,p.way)&&!(p.budget&&cost(d,p.way)>p.budget)&&!recent.has(d.name.toLowerCase())&&safe(d,codes))}
+  const pl=U.run.place;return dishes().filter(d=>d.meals.includes(U.run.meal)&&(!pl||sells(pl,d))&&can(d,p.way)&&inRange(p,cost(d,p.way))&&!recent.has(d.name.toLowerCase())&&safe(d,codes))}
 const unsure=p=>{const{codes}=needsOf(p);return codes.size?own().filter(d=>(!d.has||d.has.includes('ga?'))&&!safe({...d,has:undefined},codes)&&!d.has?.some(h=>codes.has(h))).length:0};
 // Cuisines: a person can pick several. 'any' (or nothing picked) means all of them
 const cuis=c=>{const a=[].concat(c||'any').filter(Boolean);return a.length&&!a.includes('any')?a:['any']};
@@ -721,10 +725,10 @@ function viewYou(){const p=cur(),g=U.run.mode==='group',n=fit(p).length;
 function viewHow(){const p=cur(),list=fit(p),n=list.filter(d=>inCui(d,p.cui)).length,u=unsure(p),text=n===1?'dish to choose from':'dishes to choose from';
   return `<div class="two ask"><div class="col">${turn()}<h1 tabindex="-1">What are you in the mood for?</h1>
   ${U.run.place?`<p class="note">Dishes ${esc(U.run.place.name)} probably sells.</p>`:`<fieldset class="grow"><legend>Home-cooked or outside food?</legend>${tiles('way',WAYS,[p.way])}</fieldset>`}
-  <fieldset class="grow"><legend>What's the most you'd spend?</legend>${tiles('budget',BUDGETS,[p.budget],'five')}</fieldset>
+  <fieldset class="grow"><legend>How much do you want to spend?</legend>${tiles('budget',BUDGETS,[p.spend||'any'],'five')}</fieldset>
   <fieldset class="grow" style="flex-grow:4"><legend>Which cuisines? Pick one or more.</legend>${tiles('cui',[['any','Any cuisine'],...cuisines(list).filter(([k,,c])=>c||!U.run.place||cuis(p.cui).includes(k)).map(([k,t,c])=>[k,t,!c&&!cuis(p.cui).includes(k)])],cuis(p.cui),'flow')}</fieldset>
   ${hasVariety()?`<fieldset><legend>Variety</legend><button data-a="fresh" aria-pressed="${p.fresh}">Skip what I ate in the last 3 days</button></fieldset>`:''}
-  ${n?'':U.run.place?'<p class="note">Nothing here fits yet. Try a higher budget or another cuisine, or choose another eatery.</p><div class="row"><button data-a="otherPlace">Choose another eatery</button></div>':'<p class="note">Nothing fits yet. Try a higher budget, another cuisine, or switch between cooking and outside food.</p>'}
+  ${n?'':U.run.place?'<p class="note">Nothing here fits yet. Try another price range or another cuisine, or choose another eatery.</p><div class="row"><button data-a="otherPlace">Choose another eatery</button></div>':'<p class="note">Nothing fits yet. Try another price range, another cuisine, or switch between cooking and outside food.</p>'}
   ${u?`<p class="small soft">${u} of your own dishes ${u===1?'is':'are'} left out because you haven't said what's in ${u===1?'it':'them'}. You can fill that in under My dishes.</p>`:''}</div>
   ${stage(plate(`<b>${n}</b><span>${text}</span>`))}<div class="dock"><span id="fits">${n} ${text}</span><button class="go" data-a="toWheel" ${n?'':'disabled'}>Go to the wheel</button><div class="row">${back}${quit}</div></div></div>`}
 
@@ -747,7 +751,7 @@ function viewWheel(){const p=cur();
   return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<details class="onwheel"><summary>${p.ids.length} ${p.ids.length===1?'dish':'dishes'} on the wheel${p.ids.length>24?'. See them all':''}</summary><p class="small">${p.ids.map(i=>dish(i).name).sort(zh()?(a,b)=>shown(a).localeCompare(shown(b),'zh-Hans-CN'):undefined).map(esc).join(', ')}</p></details><div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
 
 function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
-  return `<div class="mid" style="max-width:960px">${turn()}<h1 tabindex="-1">${cs.length||rest.length?'Want to consider another cuisine?':"That's every dish that fits"}</h1><p>${cs.length?(p.ids.length?'Pick one for a fresh wheel.':'You turned down everything on that wheel. Pick a cuisine for a fresh one.'):'You can bring back the ones you turned down, or change your budget and other choices.'}</p>
+  return `<div class="mid" style="max-width:960px">${turn()}<h1 tabindex="-1">${cs.length||rest.length?'Want to consider another cuisine?':"That's every dish that fits"}</h1><p>${cs.length?(p.ids.length?'Pick one for a fresh wheel.':'You turned down everything on that wheel. Pick a cuisine for a fresh one.'):'You can bring back the ones you turned down, or change your price range and other choices.'}</p>
   ${cs.length?`<div class="tiles ways flow" style="width:100%">${cs.map(([k,t,c])=>`<button data-a="swap" data-v="${esc(k)}"><b>${cuis(p.cui).includes(k)?'More '+esc(t):esc(t)}</b><span>${c} ${c===1?'dish':'dishes'}</span></button>`).join('')}</div>`:''}
   <div class="row">${rest.length?'<button class="go" data-a="swap" data-v="any">Surprise me</button>':''}${p.out.length?'<button data-a="redo">Bring back turned-down dishes</button>':''}<button data-a="limits">Change my choices</button></div>${quit}</div>`}
 
@@ -766,7 +770,7 @@ function viewLoc(){const r=U.run,l=loc(),busy=r.locating;
 const nearby=()=>U.run.get==='dabao'||!!U.run.near;
 // What a person could eat at a place, going only by their dietary restrictions
 const eatable=p=>{const{codes}=needsOf(p),m=U.run.meal;return dishes().filter(d=>d.meals.includes(m)&&can(d,'outside')&&safe(d,codes))};
-const hereToo=p=>{const x=p.eat,codes=needsOf(p).codes,m=U.run.meal;return x?dishes().filter(d=>d.id!==p.dish&&!p.out.includes(d.id)&&d.meals.includes(m)&&can(d,'outside')&&!(p.budget&&cost(d,'outside')>p.budget)&&safe(d,codes)&&sells(x,d)):[]};
+const hereToo=p=>{const x=p.eat,codes=needsOf(p).codes,m=U.run.meal;return x?dishes().filter(d=>d.id!==p.dish&&!p.out.includes(d.id)&&d.meals.includes(m)&&can(d,'outside')&&inRange(p,cost(d,'outside'))&&safe(d,codes)&&sells(x,d)):[]};
 const placeOk=p=>{const pl=U.run.place;return !pl||eatable(p).some(d=>sells(pl,d))};
 // Opening hours come from OpenStreetMap in its own notation. Only the common forms are read; anything else counts as unknown
 const OHDAYS=['mo','tu','we','th','fr','sa','su'];
@@ -1036,7 +1040,7 @@ const ACT={
   if(r.order==='place')return ACT.otherPlace();if(solo)cur().eat=null;else r.place=null;r.step='places'},
  otherPlace(){const r=U.run;r.place=null;r.people.forEach(p=>{p.dish=p.land=p.eat=null;p.ids=[];p.seen=[];p.out=[]});r.i=0;r.page=0;r.step='places'},
  toOrder(){const r=U.run;r.get='order';r.near=true;r.page=0},toNear(){U.run.near=true;U.run.page=0},toFar(){U.run.near=false;U.run.page=0},toDabao(){const r=U.run;r.get='dabao';r.near=false;r.page=0},
- way(v){cur().way=v},budget(v){cur().budget=+v},cui(v){const p=cur(),a=cuis(p.cui).filter(k=>k!=='any');p.cui=v==='any'?['any']:cuis(a.includes(v)?a.filter(k=>k!==v):[...a,v])},fresh(){cur().fresh=!cur().fresh},
+ way(v){cur().way=v},budget(v){cur().spend=v==='any'?'':v},cui(v){const p=cur(),a=cuis(p.cui).filter(k=>k!=='any');p.cui=v==='any'?['any']:cuis(a.includes(v)?a.filter(k=>k!==v):[...a,v])},fresh(){cur().fresh=!cur().fresh},
  toWheel(){const p=cur();remember();p.seen=[...p.out];build(p,p.cui)},
  spin(){const p=cur(),r=U.run,n=p.ids.length,ids=p.ids,i=Math.max(0,ids.indexOf(wpick(ids.map(dish)).id)),st=360/n;
   document.querySelectorAll('[data-a=spin]').forEach(b=>{b.disabled=true;b.textContent='Spinning…'});
