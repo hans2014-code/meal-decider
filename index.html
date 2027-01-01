@@ -529,6 +529,10 @@ const ZHW=[];if(Z){for(const r of RULES){const[lab,words]=Z.R[r.id]||[];if(!lab)
   ZKEYS.push(...Object.keys(ZL).sort((a,b)=>b.length-a.length))}
 const ZHFILL=Z?new RegExp(Z.FILL.split(',').sort((a,b)=>b.length-a.length).join('|'),'g'):null;
 const lab=r=>zh()&&Z.R[r.id]?.[0]||r.label; // the label put into the text box when a button is tapped
+// When the language changes, restrictions that were added with the buttons change with it. Anything the person typed in their own words is left alone
+function relabel(t){if(!Z||!t)return t;let hit=false;
+  const out=t.split(/\s*[,，、;；\n]\s*/).filter(Boolean).map(x=>{const r=RULES.find(r=>r.label.toLowerCase()===x.toLowerCase()||Z.R[r.id]?.[0]===x);if(r&&lab(r)!==x){hit=true;return lab(r)}return x});
+  return hit?out.join(zh()?'，':', '):t}
 const FILLER=new Set("i im i'm am is are my me we a an the to of for with at all any some also only just very really too much many no not non none nil na n nope nothing never free without avoid avoiding cannot can can't cant do don't dont does have has got eat eating eats food foods meal meals dish dishes diet diets dietary restriction restrictions requirement allergic allergy allergies intolerant intolerance sensitive sensitivity severe mild please dislike hate like prefer product products stuff things based person it".split(' '));
 const near=(a,b,m)=>{if(Math.abs(a.length-b.length)>m)return false;let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(r[j]+1,q[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=q}return r[b.length]<=m};
 // Splits the text into phrases and finds which rule each word belongs to, keeping positions so words can be taken out again
@@ -636,7 +640,7 @@ const FIELDS=['name','needs','held','way','budget'];
 const keepFields=p=>Object.fromEntries(FIELDS.map(k=>[k,p[k]]));
 const me=()=>{const o=D.docs.prefs;return D.docs.me||(o?{way:wayOf(o),budget:o.budget,fresh:o.fresh,needs:(o.diets||[]).map(d=>OLDNAME[d]).join(', ')}:{})};
 // Drops or converts what earlier versions saved: neighbourhood, several ways to eat, switched-off restrictions
-const person=b=>{b=b||{};const{ways,area,off,get,street,hood,find,...rest}=JSON.parse(JSON.stringify(b));if(off)rest.needs=off.reduce(dropNeed,rest.needs||'');if(rest.needs)rest.needs=tidy(rest.needs);return{name:'',needs:'',held:[],way:'outside',eat:null,budget:0,fresh:true,cui:'any',seen:[],out:[],ids:[],land:null,dish:null,...rest,way:wayOf(b)}};
+const person=b=>{b=b||{};const{ways,area,off,get,street,hood,find,...rest}=JSON.parse(JSON.stringify(b));if(off)rest.needs=off.reduce(dropNeed,rest.needs||'');if(rest.needs)rest.needs=relabel(tidy(rest.needs));return{name:'',needs:'',held:[],way:'outside',eat:null,budget:0,fresh:true,cui:'any',seen:[],out:[],ids:[],land:null,dish:null,...rest,way:wayOf(b)}};
 
 /* ---------- Which dishes fit this person ---------- */
 const safe=(d,codes)=>{if(!codes.size)return true;if(d.has)return!d.has.includes('*')&&!(codes.has('ga')&&d.has.includes('ga?'))&&!d.has.some(h=>codes.has(h));
@@ -726,7 +730,7 @@ const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.
 function viewWheel(){const p=cur();
   if(p.land){const d=dish(p.land),last=p.ids.length===1&&!U.run.quick;
     return `<div class="mid">${turn()}<h1 tabindex="-1">${last?'One dish left':'How about this?'}</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}.</p>${caution(p)}<div class="row"><button class="go" data-a="yes">I'll have this</button><button data-a="no">${U.run.quick?'Something else':last?'No, not this':'No, spin again'}</button></div>${U.run.quick?'<p class="small soft">Based on your last answers.</p><div class="row"><button class="plain" data-a="limits">Change my answers</button>'+quit+'</div>':quit}</div>`}
-  return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<details class="onwheel"><summary>${p.ids.length} ${p.ids.length===1?'dish':'dishes'} on the wheel${p.ids.length>24?'. See them all':''}</summary><p class="small">${p.ids.map(i=>esc(dish(i).name)).sort().join(', ')}</p></details><div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
+  return `<div class="mid">${turn()}<h1 tabindex="-1">Spin the wheel</h1>${stage(wheel(p.ids))}<details class="onwheel"><summary>${p.ids.length} ${p.ids.length===1?'dish':'dishes'} on the wheel${p.ids.length>24?'. See them all':''}</summary><p class="small">${p.ids.map(i=>dish(i).name).sort(zh()?(a,b)=>shown(a).localeCompare(shown(b),'zh-Hans-CN'):undefined).map(esc).join(', ')}</p></details><div class="spinbar"><div class="acts"><button class="go" data-a="spin">Spin</button><button data-a="other">Change cuisine</button></div><div class="row">${back}${quit}</div></div></div>`}
 
 function viewMore(){const p=cur(),rest=fit(p).filter(d=>!p.seen.includes(d.id)),cs=cuisines(rest).filter(c=>c[2]);
   return `<div class="mid" style="max-width:960px">${turn()}<h1 tabindex="-1">${cs.length||rest.length?'Want to consider another cuisine?':"That's every dish that fits"}</h1><p>${cs.length?(p.ids.length?'Pick one for a fresh wheel.':'You turned down everything on that wheel. Pick a cuisine for a fresh one.'):'You can bring back the ones you turned down, or change your budget and other choices.'}</p>
@@ -821,7 +825,7 @@ const orderBtn=x=>{const go=/^https:\/\//.test(SETTINGS.orderLink),n=esc(x.name)
 // Directions go to the place's exact spot on the map, not a search by name. No starting point is sent: the maps app uses where the phone is
 const placeInfo=(x,t)=>x?`<div class="note" style="width:100%;text-align:left"><b>${t?'Dabao from':'Order from'} ${esc(x.name)}</b><br><span class="small">${kind(x)}${x.addr?' · '+esc(x.addr):''}</span>${shutNote(x)}${hoursNote(x)}
   ${t?`<div class="row" style="margin-top:8px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${(+x.y).toFixed(6)}%2C${(+x.x).toFixed(6)}&travelmode=walking" target="_blank" rel="noopener">Walking directions</a></div>`:''}</div>`:'';
-const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b>${zh()&&!d.own?' <span class="small soft">(in English for now)</span>':''}<pre>${esc(d.recipe)}</pre></div>`:'';
+const recipe=(d,p)=>p.way==='cook'&&d.recipe?`<div class="note" style="width:100%;text-align:left"><b>Recipe</b><pre>${esc(zh()&&!d.own&&Z.C?.[d.name]||d.recipe)}</pre></div>`:'';
 function viewEnd(){const r=U.run;
   if(r.mode==='solo'){const p=cur(),d=dish(p.dish);
     return `<div class="mid ${recipe(d,p)?'short':''}"><h1 tabindex="-1">${MEALS[r.meal]} is sorted</h1>${stage(plate(`<b>${esc(d.name)}</b>`,1))}<p>${esc(facts(d,p))}${d.place&&p.way!=='cook'?'. Your usual: '+esc(d.place):''}.</p>${placeInfo(p.eat,U.run.get!=='order')}${p.eat&&U.run.get==='order'?orderBtn(p.eat):''}${p.eat&&p.eat.k!=='f'?`<div class="row"><button data-a="stallShut">The stall is closed or sold out</button></div>`:''}${recipe(d,p)}${caution(p)}${links(d,p)}<div class="row"><button class="plain" data-a="uneat">Back</button><button data-a="home">Done</button></div></div>`}
@@ -959,7 +963,7 @@ const ACT={
  mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null;autoMeal()},
  begin(){U.welcome=false;tally('start')},
- lang(){setLang(zh()?'en':'zh');tally('lang-'+LANG)},
+ lang(){setLang(zh()?'en':'zh');tally('lang-'+LANG);for(const p of U.run?.people||[])p.needs=relabel(p.needs)},
  orderTap(v){tally('order-tap');try{navigator.clipboard?.writeText(v||'')?.catch(()=>{})}catch{}return true},
  deliv(v){const a=D.docs.askDeliv;if(!a)return;if(v!=='skip')put('deliv',{...(D.docs.deliv||{}),[a.k]:v==='yes'?1:-1});put('askDeliv',null);if(v!=='skip')toast(v==='yes'?'Noted. It will show first next time.':'Noted. It won\'t show for Order in.')},
  roomOpen(){R={step:'setup',name:'',code:'',msg:''}},

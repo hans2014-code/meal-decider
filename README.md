@@ -6,7 +6,7 @@ It's a plain website with no server: open `index.html`, or visit the GitHub Page
 
 ## Languages
 
-English and Chinese (Simplified). It starts in Chinese when that is the phone's language, and the 中文 / English button on the first page switches it. The Chinese text is all in `lang-zh.js`: dish names, phrases, and the Chinese words for dietary restrictions. A phrase that isn't in that file shows in English, so adding a new English phrase never breaks the page. Recipes are in English only for now.
+English and Chinese (Simplified). It starts in Chinese when that is the phone's language, and the 中文 / English button on the first page switches it. The Chinese text is all in `lang-zh.js`: dish names, recipes, phrases, and the Chinese words for dietary restrictions. A phrase that isn't in that file shows in English, so adding a new English phrase never breaks the page. The top of that file lists the one Chinese word used for each thing (a place to eat is always 店, a dish is always 菜, and so on); keep to it when adding phrases. Eatery names and addresses stay as they are in the data.
 
 ## Data
 
