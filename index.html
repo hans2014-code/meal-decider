@@ -738,7 +738,7 @@ function viewShut(){const p=cur(),x=p.eat,d=dish(p.dish),n=hereToo(p).length;
 function viewNone(){const r=U.run,p=cur(),g=r.mode==='group',l=needsOf(p),names=[...l.rules.map(x=>x.label),...l.unknown.map(cap)];
   return `<div class="mid">${turn()}<h1 tabindex="-1">Nothing here fits your restrictions</h1>${stage(plate(`<b translate="no">${esc(r.place.name)}</b>`,1))}
   <p>${esc(r.place.name)} probably doesn't sell anything that fits${names.length?': '+esc(names.join(', ')):' your restrictions'}. It's best to choose another eatery.</p>
-  ${g?'<p class="small soft">The list will only show places that have something for everyone who has answered so far. Anyone who already chose a dish will choose again at the new place.</p>':''}
+  ${g?'<p class="small soft">The list only shows places that have something for everyone. Anyone who already chose a dish will choose again at the new place.</p>':''}
   <div class="row"><button class="go" data-a="otherPlace">Choose another eatery</button><button data-a="limits">Change my restrictions</button></div>${quit}</div>`}
 const caution=p=>{const n=needsOf(p),l=[...n.rules.map(r=>r.label),...n.unknown.map(cap)];return l.length?`<p class="note small" style="margin:0">${p.way==='cook'?'Check your ingredients':'Ask the stall, as recipes vary'}: <b>${esc(l.join(', '))}</b></p>`:''};
 function viewWheel(){const p=cur();
@@ -882,7 +882,10 @@ function viewPast(){const t=Object.keys(taste()).length,p=past();
 /* ---------- Moving through the steps ---------- */
 function build(p,c){const pool=fit(p).filter(d=>!p.seen.includes(d.id)&&inCui(d,c)),ids=pool.map(d=>d.id);p.cui=cuis(c);p.ids=shuffle(ids);p.seen.push(...p.ids);p.land=p.ids.length===1?p.ids[0]:null;U.run.step=p.ids.length?'wheel':'more'}
 function remember(){const r=U.run;if(r.mode==='solo')put('me',{kind:'me',...keepFields(cur()),fresh:cur().fresh});else{const old=D.docs.group?.people||[];put('group',{kind:'group',people:[...r.people.map(keepFields),...old.slice(r.people.length).map(p=>keepFields(person(p)))]})}}
-function advance(){const r=U.run;if(r.redo||r.i===r.people.length-1)finish();else{r.i++;r.step='you'}}
+const asking=()=>U.run.order==='place'&&!U.run.place;
+// On to choosing a dish. At a chosen place, that means the dishes it sells
+function toDish(){const r=U.run,p=cur();if(r.place&&!placeOk(p)){r.step='none';return}if(r.place&&!fit(p).some(d=>inCui(d,p.cui)))p.cui='any';r.step='how'}
+function advance(){const r=U.run;if(r.redo||r.i===r.people.length-1)finish();else{r.i++;if(r.order==='place')toDish();else r.step='you'}}
 // Decide for me: one dish at a time, picked from the saved answers, favourites more likely
 function quickPick(){const p=cur(),pool=fit(p).filter(d=>!p.seen.includes(d.id));if(!pool.length){p.ids=[];U.run.step='more';return}
   const d=wpick(pool);p.seen.push(d.id);p.ids=[d.id];p.land=d.id;U.run.step='wheel'}
@@ -975,7 +978,7 @@ const ACT={
  tab(v){U.view=v;U.edit=null;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)},
  meal(v){U.meal=v;U.mealAt=Date.now()},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
  mode(v){U.mode=v},
- go(v=U.mode){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
+ go(v=U.mode){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null;autoMeal()},
  begin(){U.welcome=false;tally('start')},
  lang(){setLang(zh()?'en':'zh');tally('lang-'+LANG);for(const p of U.run?.people||[])p.needs=relabel(p.needs)},
@@ -1008,22 +1011,25 @@ const ACT={
   fetch(`data/pc/${pc.slice(0,2)}.json`).then(x=>x.ok?x.json():null).then(j=>{clearTimeout(t);const v=j&&j[pc.slice(2)];end(Array.isArray(v)&&isFinite(v[0])&&isFinite(v[1])?{y:+v[0],x:+v[1],rough:false}:null)}).catch(()=>{clearTimeout(t);end()})},
  morePl(){const r=U.run;r.page=candidates().length>((r.page||0)+1)*4?(r.page||0)+1:0},
  pickPlace(v){const r=U.run,z=candidates()[+v];if(!z)return;const x={...z.pl,m:Math.round(z.m)};
-  if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.people.forEach(p=>p.way='outside');r.step='you'}},
+  if(r.ctx==='dish'){cur().eat=x;advance()}else if(r.ctx==='group'){r.place=x;finish()}else{r.place=x;r.i=0;r.people.forEach(p=>p.way='outside');toDish()}},
  skipPlace(){cur().eat=null;advance()},
  gfind(){const r=U.run;r.ctx='group';r.step='get'},
  resetTaste(){remove('taste','The app will start learning again.')},
  wipe(){const old=D.docs;D.docs={};keep();toast('Everything saved on this device was deleted.',()=>{D.docs=old;keep()})},
- back(){const r=U.run,p=cur(),s=r.step;
-  if(s==='get'){if(r.ctx==='dish'){p.dish=null;r.step='wheel'}else if(r.ctx==='group')r.step='end';else U.run=null;return}
+ back(){const r=U.run,p=cur(),s=r.step,pf=r.order==='place';
+  if(s==='get'){if(r.ctx==='dish'){p.dish=null;r.step='wheel'}else if(r.ctx==='group')r.step='end';else{r.i=r.people.length-1;r.step='you'}return}
   if(s==='loc'){r.step='get';return}if(s==='places'){r.step='loc';return}
-  if(s==='wheel'||s==='more'){r.step='how'}else if(s==='how')r.step='you';else if(r.redo)finish();else if(r.i){r.i--;r.step='how';cur().dish=null}
-  else if(r.order==='place'){r.place=null;r.step='places'}else U.run=null},
+  if(asking()){if(r.i)r.i--;else U.run=null;return} // place first, still collecting restrictions: back to the person before
+  if(pf&&s==='you'){toDish();return} // place first, after "Change my restrictions"
+  if(s==='wheel'||s==='more'){r.step='how'}else if(s==='how'&&!pf)r.step='you';else if(r.redo)finish();else if(r.i){r.i--;r.step='how';cur().dish=null}
+  else if(pf){r.place=null;r.step='places'}else U.run=null},
  // Vegetarian, vegan and Buddhist vegetarian are one-of-three: choosing one takes the others' words out.
  // If someone types two of them, both still filter (see readNeeds), so a typed restriction is never ignored
  need(v){const p=cur(),was=readNeeds(p.needs).rules.some(r=>r.id===v);if(covered(p.needs).includes(v))return;
   const out=!TYPES.includes(v)?(was?[v]:[]):was?[v,'veg']:TYPES.filter(x=>x!==v);p.needs=out.reduce(dropNeed,p.needs);
   if(!was)p.needs=addNeed(p.needs,v);settle(p)},
- toHow(){const r=U.run;remember();const p=cur();if(r.place&&!placeOk(p)){r.step='none';return}if(r.place&&!fit(p).some(d=>inCui(d,p.cui)))p.cui='any';r.step='how'},
+ // Place first: everyone gives their restrictions before a place is chosen, so the list only shows places with something for each person
+ toHow(){const r=U.run;remember();if(asking()){if(r.i<r.people.length-1)r.i++;else{r.i=0;r.step='get'}return}toDish()},
  stallShut(){U.run.step='shut'},notShut(){U.run.step='end'},
  dishHere(){const r=U.run,p=cur();put(r.log,null);r.log=r.at=null;r.place=p.eat;r.quick=false;p.out.push(p.dish);p.dish=null;p.eat=null;p.seen=[...p.out];build(p,'any')},
  placeShut(){const r=U.run,solo=r.mode==='solo'&&r.order!=='place',x=solo?cur().eat||r.place:r.place;if(!x)return;if(solo){r.place=null;r.ctx='dish'}r.gone=[...(r.gone||[]),x.name+x.y];put(r.log,null);r.log=r.at=null;r.page=0;
