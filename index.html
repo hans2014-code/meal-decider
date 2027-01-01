@@ -142,7 +142,7 @@ function translate(root){if(!Z||!root)return;if(root.nodeType===3){if(!root.pare
 if(Z)new MutationObserver(l=>{if(!zh())return;for(const m of l){if(m.type==='characterData')translate(m.target);else if(m.type==='attributes')trAttrs(m.target);else m.addedNodes.forEach(translate)}})
   .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
 const say=s=>zh()?zhText(s)??s:s; // for text that leaves the page: copied lists and shared messages
-const langBtn=()=>Z?`<button class="plain" data-a="lang" lang="${zh()?'en':'zh-Hans'}">${zh()?'English':'中文'}</button>`:'';
+const langBtn=(c='plain')=>Z?`<button class="${c}" data-a="lang" lang="${zh()?'en':'zh-Hans'}">${zh()?'English':'中文'}</button>`:'';
 function setLang(l){LANG=Z?l:'en';try{localStorage.setItem(LKEY,LANG)}catch{}document.documentElement.lang=zh()?'zh-Hans':'en'}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -664,7 +664,7 @@ const facts=(d,p)=>[p?WAYS[p.way]:Object.keys(WAYS).filter(w=>can(d,w)).map((w,i
 const mealNow=()=>{const h=new Date().getHours();return h<4?'d':h<11?'b':h<16?'l':'d'};
 const autoMeal=()=>{if(!U.run&&!R&&!(U.mealAt&&Date.now()-U.mealAt<36e5))U.meal=mealNow()};
 let R=null,NET=null,ROOMX=[]; // a room for deciding on separate phones: R is what's shown, NET the live connection, ROOMX dishes only another phone has
-let U={welcome:true,view:'decide',meal:mealNow(),mealAt:0,n:0,run:null,edit:null};
+let U={welcome:true,view:'decide',meal:mealNow(),mealAt:0,mode:'solo',n:0,run:null,edit:null};
 const cur=()=>U.run.people[U.run.i];
 const mealName=()=>MEALS[U.run?U.run.meal:U.meal].toLowerCase();
 const who=(p,i)=>p.name.trim()||'Person '+(i+1);
@@ -681,9 +681,10 @@ function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   ${(a=>a&&Date.now()-a.at>12e5?`<div class="note askd"><span>Did <b>${esc(a.name)}</b> deliver?</span><span class="row"><button data-a="deliv" data-v="yes">Yes</button><button data-a="deliv" data-v="no">No</button><button class="plain" data-a="deliv" data-v="skip" aria-label="Skip this question">Skip</button></span></div>`:'')(D.docs.askDeliv)}
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
   <fieldset><legend>What to decide first?</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}</fieldset>
-  <fieldset class="grow"><legend>Which mode?</legend><div class="tiles pair"><button data-a="mode" data-v="solo">Individual mode</button><button data-a="mode" data-v="group">Group mode</button></div></fieldset>
-  <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
-  <div class="row" style="justify-content:space-between"><button class="plain" data-a="roomOpen">Use separate phones instead</button>${langBtn()}</div></div>
+  <fieldset class="grow"><legend>Which mode?</legend>${tiles('mode',{solo:'Individual mode',group:'Group mode'},[U.mode],'pair')}</fieldset>
+  ${U.mode==='group'?`<div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>`:''}
+  <div class="row"><button class="go" data-a="go" style="flex:1">Next</button></div>
+  <div class="row" style="justify-content:space-between"><button data-a="roomOpen">Use separate phones instead</button>${langBtn('')}</div></div>
   ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
 
 const COMMON=['halal','veg','vegan','bud','bf','pk','sea','nu','eg','da'];
@@ -959,7 +960,8 @@ const remove=(id,msg)=>{const old=D.docs[id];put(id,null);toast(msg,()=>put(id,o
 const ACT={
  tab(v){U.view=v;U.edit=null;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)},
  meal(v){U.meal=v;U.mealAt=Date.now()},order(v){U.order=v},n(v){U.n=Math.min(MAXN,Math.max(2,groupN()+ +v))},
- mode(v){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
+ mode(v){U.mode=v},
+ go(v=U.mode){const g=D.docs.group?.people||[],n=groupN(),pl=U.order==='place';U.run={mode:v,meal:U.meal,i:0,order:pl?'place':'food',ctx:pl?'place':'dish',step:pl?'get':'you',people:v==='solo'?[person({...me(),name:''})]:Array.from({length:n},(_,i)=>person(g[i]||(i?null:me())))}},
  home(){U.run=null;autoMeal()},
  begin(){U.welcome=false;tally('start')},
  lang(){setLang(zh()?'en':'zh');tally('lang-'+LANG);for(const p of U.run?.people||[])p.needs=relabel(p.needs)},
@@ -971,14 +973,14 @@ const ACT={
  roomJoin(){const name=txt($('#r-name')?.value,30),code=txt($('#r-code')?.value,4).toUpperCase();
   if(!/^[A-Z]{4}$/.test(code)){R={...R,name,code,msg:'Type the four-letter room code.'};return}
   R={step:'wait',role:'guest',name:name||'Guest',code,meal:U.meal,members:[],msg:'Joining the room…'};loadPeer().then(guestOpen,()=>roomFail(NOLINK))},
- roomChoose(){U.meal=R.meal;U.order='food';ACT.mode('solo');U.run.room=true},
+ roomChoose(){U.meal=R.meal;U.order='food';ACT.go('solo');U.run.room=true},
  roomShare(){const url=location.origin+location.pathname+'?room='+R.code,text=say(`Join my Meal decider room ${R.code} to choose what to eat`);
   if(navigator.share)navigator.share({title:'Meal decider',text,url}).catch(()=>{});else(navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>toast('Link copied.'),()=>toast('Tell them the code: '+R.code));return true},
  roomDone(){const got=R.members.filter(m=>m.pick);if(!got.length)return;ROOMX=[];
   const idOf=k=>{const d=dish(k.id);if(d.name===k.name)return d.id;const b=dishes().find(x=>x.name.toLowerCase()===k.name.toLowerCase());if(b)return b.id;
     const x={id:'r:'+k.name,name:k.name,cuisine:'',meals:['b','l','d'],ways:['out','deliver','cook'],price:0,has:[],place:'',recipe:''};ROOMX.push(x);return x.id};
   U.run={mode:'group',meal:R.meal,i:0,order:'food',ctx:'dish',step:'end',roomHost:true,people:got.map(m=>({...person({}),name:m.name,dish:idOf(m.pick),way:m.pick.way}))};finish()},
- quick(){U.order='food';ACT.mode('solo');const r=U.run;r.quick=true;cur().cui='any';quickPick()},
+ quick(){U.order='food';ACT.go('solo');const r=U.run;r.quick=true;cur().cui='any';quickPick()},
  getHow(v){U.run.get=v;U.run.near=false;U.run.step='loc';U.run.locErr=''},
  findPc(){const r=U.run,pc=String(r.pc??loc()?.pc??'').replace(/\D/g,'');r.locErr='';
   if(!/^\d{6}$/.test(pc)){r.locErr='Type a 6-digit postal code.';return}
