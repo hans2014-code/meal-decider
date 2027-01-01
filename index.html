@@ -681,8 +681,7 @@ function viewHome(){const n=groupN(),q=D.docs.me,f=U.order!=='place';
   ${(a=>a&&Date.now()-a.at>12e5?`<div class="note askd"><span>Did <b>${esc(a.name)}</b> deliver?</span><span class="row"><button data-a="deliv" data-v="yes">Yes</button><button data-a="deliv" data-v="no">No</button><button class="plain" data-a="deliv" data-v="skip" aria-label="Skip this question">Skip</button></span></div>`:'')(D.docs.askDeliv)}
   <fieldset><legend>Which meal is it?</legend>${tiles('meal',MEALS,[U.meal],'three')}</fieldset>
   <fieldset><legend>What to decide first?</legend>${tiles('order',{food:'The food',place:'The place'},[f?'food':'place'],'pair')}</fieldset>
-  <fieldset class="grow"><legend>Who's choosing?</legend><div class="tiles ways" style="grid-template-columns:minmax(0,1fr)"><button data-a="mode" data-v="solo"><b>Just me</b></button>
-  <button data-a="mode" data-v="group"><b id="g-title">Group of ${n}</b><span>Pass this phone around.</span></button></div></fieldset>
+  <fieldset class="grow"><legend>Which mode?</legend><div class="tiles pair"><button data-a="mode" data-v="solo">Individual mode</button><button data-a="mode" data-v="group">Group mode</button></div></fieldset>
   <div class="row" style="justify-content:space-between"><label for="g-n" style="font-weight:800">How many people?</label><span class="step"><button data-a="n" data-v="-1" aria-label="Fewer people">−</button><input id="g-n" type="number" inputmode="numeric" min="2" max="${MAXN}" value="${n}"><button data-a="n" data-v="1" aria-label="More people">+</button></span></div>
   <div class="row" style="justify-content:space-between"><button class="plain" data-a="roomOpen">Use separate phones instead</button>${langBtn()}</div></div>
   ${stage(plate(`<b>${MEALS[U.meal]}</b>`,1))}</div>`}
@@ -1047,9 +1046,9 @@ app.addEventListener('change',e=>{const t=e.target;if(t.id!=='p-needs')return;co
 // Group size: follows the typing while it is valid, then settles on a valid number when the person leaves the box
 app.addEventListener('change',e=>{const t=e.target;if(t.id!=='g-n')return;const v=Math.round(+t.value);
   if(t.value&&v!==U.n){U.n=Math.min(MAXN,Math.max(2,v||2));toast(`Groups can have 2 to ${MAXN} people.`)}
-  t.value=groupN();$('#g-title').textContent='Group of '+groupN();stash()});
+  t.value=groupN();stash()});
 app.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='g-n'){const v=+t.value;if(Number.isInteger(v)&&v>=2&&v<=MAXN){U.n=v;$('#g-title').textContent='Group of '+v}}
+  if(t.id==='g-n'){const v=+t.value;if(Number.isInteger(v)&&v>=2&&v<=MAXN)U.n=v}
   else if(t.dataset.f)U.edit[t.dataset.f]=t.value;
   else if(t.id==='pc')U.run.pc=t.value;
   else if(t.dataset.p){const p=cur();p[t.dataset.p]=t.value;if(t.dataset.p==='needs'){showNeeds(p)}}

@@ -132,7 +132,7 @@ T:{
 // first page
 'What do you want to eat?':'想吃什么？','Where do you want to eat?':'想去哪里吃？','Decide for me':'帮我决定','Skips the wheel and picks a dish using your answers from last time':'不转转盘，按你上次的回答直接选一道菜',
 'Which meal is it?':'哪一餐？','Breakfast':'早餐','Lunch':'午餐','Dinner':'晚餐','breakfast':'早餐','lunch':'午餐','dinner':'晚餐','What to decide first?':'先决定什么？','The food':'吃什么','The place':'去哪里',
-"Who's choosing?":'谁来选？','Just me':'只有我','Pass this phone around.':'大家轮流用这部手机。','How many people?':'多少人？','Fewer people':'减少人数','More people':'增加人数',
+'Which mode?':'哪种模式？','Individual mode':'个人模式','Group mode':'多人模式','How many people?':'多少人？','Fewer people':'减少人数','More people':'增加人数',
 'Use separate phones instead':'改用各自的手机','Did':'','deliver?':'有送外卖吗？','Yes':'有','No':'没有','Skip':'跳过','Skip this question':'跳过这个问题',
 // about you
 'About you':'关于你','Tell us about you':'说说你自己',"What's your name?":'你叫什么名字？','What dietary restrictions do you have?':'你有什么饮食禁忌？',
@@ -202,7 +202,7 @@ P:[
 [/^(\d+) other (?:dish|dishes) to choose from\.$/,m=>`还有 ${m[1]} 道菜可选。`],
 [/^(\d+) (?:dish|dishes) on the wheel(\. See them all)?$/,m=>`转盘上有 ${m[1]} 道菜${m[2]?'，点这里看全部':''}`],
 [/^(\d+) (?:dish|dishes)$/,m=>`${m[1]} 道菜`],
-[/^Group of (\d+)$/,m=>`${m[1]} 人一起`],[/^Groups can have (\d+) to (\d+) people\.$/,m=>`人数可以是 ${m[1]} 到 ${m[2]} 人。`],
+[/^Groups can have (\d+) to (\d+) people\.$/,m=>`人数可以是 ${m[1]} 到 ${m[2]} 人。`],
 [/^Person (\d+)$/,m=>`第 ${m[1]} 位`],[/^, (\d+) of (\d+)$/,m=>`（${m[1]}/${m[2]}）`],
 [/^(Breakfast|Lunch|Dinner) is sorted$/,(m,h)=>`${h.t(m[1])}决定了`],[/^(Breakfast|Lunch|Dinner) for (\d+)$/,(m,h)=>`${h.t(m[1])}，${m[2]} 人`],
 [/^(Breakfast|Lunch|Dinner), (.+)$/,(m,h)=>`${h.t(m[1])}，${m[2]}`],
